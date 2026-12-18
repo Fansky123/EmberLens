@@ -1,0 +1,136 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Automation;
+using System.Windows.Threading;
+using Forms=System.Windows.Forms;
+using Drawing=System.Drawing;
+using static Ember.UI;
+
+namespace Ember;
+
+public partial class MainWindow
+{
+    Forms.NotifyIcon? notification;
+    Forms.ContextMenuStrip? commands;
+    Drawing.Icon? notificationIcon;
+    Button minimizeButton=null!,closeButton=null!;
+    bool quitting,started;
+    WindowState lastWindow=WindowState.Normal;
+    internal bool TrayAvailable=>notification?.Visible==true;
+    internal void SetupTray()
+    {
+        if(TrayAvailable||disposed)return;
+        try
+        {
+            using var icon=Application.GetResourceStream(new Uri("pack://application:,,,/EmberLens;component/ember.ico")).Stream;
+            using var original=new Drawing.Icon(icon,32,32);
+            notificationIcon=(Drawing.Icon)original.Clone();
+            commands=new Forms.ContextMenuStrip{ShowImageMargin=false};
+            Forms.ToolStripItem Command(string caption,Action click)
+                =>commands.Items.Add(caption,null,(_,_)=>Dispatcher.InvokeAsync(()=>{if(!disposed)click();}));
+            Command("打开焰镜",RestoreMain);
+            var floatItem=Command("打开悬浮窗",ToggleOverlay);
+            commands.Items.Add(new Forms.ToolStripSeparator());
+            Command("刷图统计",()=>OpenAt(1));
+            Command("交易行情",()=>OpenAt(2));
+            Command("个人中心",()=>OpenAt(8));
+            Command("设置",()=>OpenAt(5));
+            var stop=Command("停止自动分析",()=>{StopAuto();if(tab==4)Draw();});
+            commands.Items.Add(new Forms.ToolStripSeparator());
+            Command("退出焰镜",Quit);
+            commands.Opening+=(_,_)=>{
+                floatItem.Text=overlay==null?"打开悬浮窗":"关闭悬浮窗";
+                stop.Visible=autoGear||autoGuide||autoInFlight;
+            };
+            notification=new Forms.NotifyIcon{Icon=notificationIcon,ContextMenuStrip=commands,Text="焰镜 · 点击打开，右键显示菜单",Visible=true};
+            notification.MouseClick+=(_,e)=>{if(e.Button==Forms.MouseButtons.Left)Dispatcher.InvokeAsync(RestoreMain);};
+            notification.MouseDoubleClick+=(_,e)=>{if(e.Button==Forms.MouseButtons.Left)Dispatcher.InvokeAsync(RestoreMain);};
+            notification.BalloonTipClicked+=(_,_)=>Dispatcher.InvokeAsync(()=>{if(!disposed){marketTab=3;OpenAt(2);}});
+            StateChanged+=TrayState;
+            Closing+=CheckClose;
+        }
+        catch(Exception){ClearTray();}
+        TrayLabels();
+    }
+    void TrayLabels()
+    {
+        static void Set(Button b,string name){b.ToolTip=name;AutomationProperties.SetName(b,name);}
+        Set(minimizeButton,TrayAvailable&&prefs.MinimizeToTray?"最小化到托盘":"最小化");
+        Set(closeButton,TrayAvailable&&prefs.CloseToTray?"收进系统托盘":"退出焰镜");
+    }
+    void TrayState(object? sender,EventArgs e)
+    {
+        if(WindowState!=WindowState.Minimized){lastWindow=WindowState;return;}
+        if(TrayAvailable&&prefs.MinimizeToTray&&!quitting&&!disposed)Hide();
+    }
+    void CheckClose(object? sender,System.ComponentModel.CancelEventArgs e)
+    {
+        if(quitting||disposed||!prefs.CloseToTray||!TrayAvailable||Dispatcher.HasShutdownStarted)return;
+        e.Cancel=true;
+        Hide();
+    }
+    internal void RestoreMain()
+    {
+        if(disposed||quitting)return;
+        if(WindowState==WindowState.Minimized)WindowState=lastWindow;
+        if(!IsVisible)Show();
+        Activate();
+    }
+    internal void OpenAt(int index)
+    {
+        if(disposed||quitting)return;
+        RestoreMain();Page(index);
+    }
+    internal void Quit(){if(disposed||quitting)return;quitting=true;Close();}
+    void ClearTray()
+    {
+        StateChanged-=TrayState;Closing-=CheckClose;
+        if(notification!=null){notification.Visible=false;notification.Dispose();notification=null;}
+        commands?.Dispose();commands=null;
+        notificationIcon?.Dispose();notificationIcon=null;
+    }
+    void NotifyPrice(string message)
+    {
+        if(!prefs.PriceBubble||notification==null||sample||capture||string.IsNullOrEmpty(message))return;
+        try{notification.ShowBalloonTip(6500,"焰镜 · 到价提醒",message.Length>200?message[..200]+"…":message,Forms.ToolTipIcon.Info);}
+        catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
+    }
+    Border TrayOptions()
+    {
+        CheckBox Option(string label,bool value,Action<bool> update)
+        {
+            var c=new CheckBox{Content=label,IsChecked=value,VerticalContentAlignment=VerticalAlignment.Center,
+                Foreground=ColorOf(White),IsEnabled=capture||TrayAvailable};
+            c.Click+=(_,_)=>{update(c.IsChecked==true);TrayLabels();Save();};
+            return c.Gap(top:11);
+        }
+        var info=!capture&&!TrayAvailable?"当前系统托盘不可用，已保留普通最小化和关闭。":"点击托盘图标恢复窗口，右键可切换悬浮窗或完全退出。收起后日志和已授权的自动分析仍会继续。";
+        return Panel(V(Header("系统托盘",Badge("即时保存",true)),
+            Option("最小化时收进托盘",prefs.MinimizeToTray,v=>prefs.MinimizeToTray=v),
+            Option("关闭主窗口时收进托盘",prefs.CloseToTray,v=>prefs.CloseToTray=v),
+            Option("到价时显示 Windows 通知",prefs.PriceBubble,v=>prefs.PriceBubble=v),
+            WrapText(info).Gap(top:10)));
+    }
+}
+
+// One instance per Windows logon session. Opening the executable again
+// restores the hidden client without creating duplicate log or billing loops.
+sealed class DesktopInstance : IDisposable
+{
+    readonly EventWaitHandle signal;
+    RegisteredWaitHandle? watcher;
+    public bool First {get;}
+    public DesktopInstance()
+    {
+        signal=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\EmberLens.ShowMain.1",out bool first);
+        First=first;
+        if(!first)signal.Set();
+    }
+    public void Listen(MainWindow view)
+    {
+        watcher=ThreadPool.RegisterWaitForSingleObject(signal,(_,_)=>{
+            if(!view.Dispatcher.HasShutdownStarted)view.Dispatcher.InvokeAsync(view.RestoreMain,DispatcherPriority.Normal);
+        },null,Timeout.Infinite,false);
+    }
+    public void Dispose(){watcher?.Unregister(null);signal.Dispose();}
+}

@@ -1,0 +1,28 @@
+[Unit]
+Description=Standalone Ember server for source builds
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ember
+Group=ember
+WorkingDirectory=/opt/ember/current
+StateDirectory=ember
+StateDirectoryMode=0700
+UMask=0077
+LoadCredentialEncrypted=ember-vault:/etc/ember/vault.cred
+ExecStart=/opt/ember/current/ember-admin -listen 127.0.0.1:17863 -origin https://example.com/ember -data /var/lib/ember -vault-file %d/ember-vault
+Restart=on-failure
+TimeoutStopSec=65
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

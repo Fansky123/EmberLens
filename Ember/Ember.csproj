@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <AssemblyName>EmberLens</AssemblyName>
+    <Version>0.2.1</Version>
+    <Product>焰镜 · 火炬助手</Product>
+    <ApplicationIcon Condition="Exists('ember.ico')">ember.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms;System.Drawing"/>
+    <Resource Include="ember.ico"/>
+    <InternalsVisibleTo Include="Tests"/>
+    <Using Include="System.IO"/>
+    <Using Include="System.Net.Http"/>
+    <Resource Include="*.png"/>
+    <EmbeddedResource Include="Reference.tsv" LogicalName="Reference.tsv"/>
+    <EmbeddedResource Include="Items.tsv" LogicalName="Items.tsv"/>
+    <EmbeddedResource Include="../NOTICE.txt" LogicalName="NOTICE.txt"/>
+  </ItemGroup>
+</Project>

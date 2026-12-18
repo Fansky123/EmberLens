@@ -1,0 +1,7 @@
+* text=auto eol=lf
+# A trailing tab denotes an empty final field in the reference data.
+*.tsv whitespace=-blank-at-eol
+*.ico binary
+*.png binary
+*.jpg binary
+*.webp binary

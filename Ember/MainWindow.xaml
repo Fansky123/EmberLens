@@ -1,0 +1,81 @@
+<Window x:Class="Ember.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="焰镜 · 火炬之光无限助手" Icon="mark.png"
+ Width="1160" Height="820" MinWidth="940" MinHeight="605" WindowStartupLocation="CenterScreen"
+ Background="#101421" Foreground="#EEF2FF" FontFamily="Microsoft YaHei UI" FontSize="14"
+ UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" WindowStyle="None">
+ <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="0" ResizeBorderThickness="5" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+ </WindowChrome.WindowChrome>
+ <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Background" Value="#262F44"/>
+      <Setter Property="Foreground" Value="#E2E8FA"/>
+      <Setter Property="Padding" Value="15,9"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="Button">
+         <Border CornerRadius="6" x:Name="Surface" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" BorderBrush="Transparent" BorderThickness="1">
+          <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+         </Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#B9C9E0"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#FFB361"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.72"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.6"/></Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#101523"/>
+      <Setter Property="Foreground" Value="#EAF0FF"/>
+      <Setter Property="BorderBrush" Value="#3A4359"/>
+      <Setter Property="CaretBrush" Value="#FFAC62"/>
+      <Setter Property="SelectionBrush" Value="#A45227"/>
+      <Setter Property="Padding" Value="11,8"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+      <Setter Property="MaxLength" Value="5000"/>
+    </Style>
+    <Style TargetType="ScrollBar">
+       <Setter Property="Width" Value="9"/>
+       <Setter Property="Template">
+       <Setter.Value><ControlTemplate TargetType="ScrollBar">
+        <Track x:Name="PART_Track" IsDirectionReversed="True">
+         <Track.DecreaseRepeatButton><RepeatButton Opacity="0" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
+         <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb">
+            <Border CornerRadius="3" Background="#43526B" Margin="2,0"/>
+         </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+         <Track.IncreaseRepeatButton><RepeatButton Opacity="0" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
+        </Track>
+       </ControlTemplate></Setter.Value></Setter>
+    </Style>
+ </Window.Resources>
+ <Border Background="#101421" BorderBrush="#343A4E" BorderThickness="1">
+ <DockPanel>
+  <Border DockPanel.Dock="Top" Background="#161B2A" BorderBrush="#292F40" BorderThickness="0,0,0,1" MouseLeftButtonDown="DragHeader" Height="69">
+   <DockPanel Margin="21,0,9,0">
+    <StackPanel Orientation="Horizontal" Margin="0,0,15,0">
+     <Image Source="mark.png" Width="38"/>
+     <TextBlock Text="焰镜" FontWeight="Bold" FontSize="23" VerticalAlignment="Center" Margin="10,0,0,0"/>
+    </StackPanel>
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" x:Name="Controls"/>
+    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,6,0">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" x:Name="Navigation"/>
+    </Viewbox>
+   </DockPanel>
+  </Border>
+  <Border DockPanel.Dock="Bottom" Background="#161B2A" BorderBrush="#2B3344" BorderThickness="0,1,0,0">
+   <DockPanel Margin="21,4,14,4">
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" x:Name="Bottom"/>
+    <TextBlock Name="Status" VerticalAlignment="Center" FontSize="12" Foreground="#A5AFC9" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+  </Border>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Name="Scroll">
+    <StackPanel Margin="25,21,25,23" x:Name="Body"/>
+  </ScrollViewer>
+ </DockPanel>
+ </Border>
+</Window>

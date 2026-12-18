@@ -1,0 +1,29 @@
+# 修改焰镜的服务地址
+
+普通玩家在「个人中心 → 设置自备 API」填写 Chat Completions 接口、模型名与密钥，即可直接调用自己的模型。密钥只在当前进程内使用。关闭主窗口时若选择收进托盘，程序仍在运行。右键托盘图标选择「退出焰镜」可结束本次会话。
+
+## 改用自己的账号服务
+
+1. 安装 Windows x64 的 .NET 10 SDK、Go 1.24 或更新版本、Node.js 和 Windows tar。
+2. 在源码根目录运行 `go -C server run ./cmd/ember-admin`，在 [本机管理页](http://127.0.0.1:17863/admin/) 配置独立服务。首次登录与数据保管见 [后端说明](../server/README.md)。
+3. 修改 [Membership.cs](../Ember/Membership.cs) 里的 `Platform`。开发环境可写 `http://127.0.0.1:17863`，生产环境填写你自己的 HTTPS 基地址。不要附加 `/api`。不要把商户密钥、管理员密码或公用模型密钥放进客户端。
+4. 执行 `node scripts/release.cjs`。如果 .NET 不在 PATH 中，可用 `node scripts/release.cjs "你的 dotnet.exe 路径"`。脚本会构建桌面程序，运行测试，在 work 下生成独立的免安装包、校验文件和演练截图。
+5. 解压 ZIP，使用新环境中的账号登录。切换后台后请重新登录。原有服务的账号、余额与登录凭证不会迁移到你的服务。
+
+## 接口约定
+
+客户端在 `Platform` 后加上以下路径。线上由一套账号服务维护钱包，两款助手独立登录。用户可以在一端退出而保留另一端会话。修改密码会撤销账号的登录状态。
+
+| 用途 | 路径 |
+| --- | --- |
+| 账号 | `/api/register`、`/api/login`、`/api/me`、`/api/logout`、`/api/password` |
+| 报价和选择模型 | `/api/pricing`、`/api/model` |
+| 订单和流水 | `/api/orders`、`/api/ledger` |
+| 焰镜按量提问 | `/api/ember/analyze` |
+| 焰镜旧会员提问 | `/api/ember/coach` |
+
+线上酒馆手记保留 `/api/analyze` 和 `/api/coach`。焰镜使用角色摘要，酒馆使用战棋局面。两边都由服务端选择提示词和核对报价。自备 API 的请求不会经过这些接口。随附的自建服务覆盖焰镜客户端需要的接口，独立使用自己的用户库和账本。
+
+## 打包范围
+
+`node scripts/source.cjs` 生成一份本地源码归档，包含桌面应用、测试、焰镜自建服务、部署示例、依赖说明和构建脚本。不会包含数据目录、数据库、用户截图、日志、开发缓存或安装包。第三方组件的来源与授权见 [NOTICE.txt](../NOTICE.txt) 和 [LICENSE.Tavern](../server/LICENSE.Tavern)。

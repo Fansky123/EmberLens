@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>焰镜 · 运营后台</title>
+<link rel="icon" href="mark.png">
+<link rel="stylesheet" href="admin.css">
+<script type="module" src="admin.js"></script>
+</head>
+<body>
+<section class="signin" id="signin" hidden>
+ <form id="login" class="login">
+  <img src="mark.png" width="73" alt="">
+  <h1>焰镜</h1><p>登录运营后台</p>
+  <label>管理员账号<input required autocomplete="username" name="name" value="admin" maxlength="60"></label>
+  <label>密码<input required type="password" autocomplete="current-password" name="password"></label>
+  <button class="primary" type="submit">登录后台</button>
+  <span class="error" role="alert"></span>
+ </form>
+</section>
+<div id="app" hidden>
+ <aside>
+  <a class="logo" href="#home"><img src="mark.png" width="47" alt=""><span>焰镜<small>运营后台</small></span></a>
+  <nav id="nav" aria-label="管理菜单"></nav>
+  <div class="account"><button data-act="password" title="修改密码"><b id="operator">admin</b><small>修改密码</small></button><button data-act="logout">退出</button></div>
+ </aside>
+ <main>
+  <header><div><span class="kicker" id="category"></span><h1 id="title"></h1></div><div class="header-actions"><button data-act="refresh" id="refresh">刷新</button><button data-act="logout" class="mobile">退出</button></div></header>
+  <div id="content" aria-live="polite"></div>
+ </main>
+</div>
+<dialog id="modal"></dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

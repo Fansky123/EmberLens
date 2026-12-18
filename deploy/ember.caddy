@@ -1,0 +1,8 @@
+# Self-hosted Ember only. Production uses the shared tavern.caddy instead.
+example.com {
+	handle /ember/* {
+		reverse_proxy 127.0.0.1:17863 {
+			header_up X-Real-IP {http.request.remote.host}
+		}
+	}
+}
