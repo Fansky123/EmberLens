@@ -58,7 +58,7 @@ public record RouteStats(string Map,int Total,int Valid,int Deaths,decimal? Aver
 {
     public static RouteStats[] Rank(IEnumerable<Run> runs,Book prices)
     {
-        return runs.Where(r=>r.Closed).GroupBy(r=>r.Map).Select(g=>
+        return runs.Where(r=>r.Closed&&!r.Partial).GroupBy(r=>r.Map).Select(g=>
         {
             var good=g.Where(r=>r.Seconds>=10&&!r.Unknown(prices).Any()).OrderBy(r=>r.Net(prices)).ToArray();
             var n=good.Length;

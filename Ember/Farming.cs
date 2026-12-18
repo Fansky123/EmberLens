@@ -28,11 +28,12 @@ public partial class MainWindow
         if(archive.Failed&&!sample)Body.Put(T("部分本机归档读写失败，以下数据可能不完整。",13,Red).Gap(bottom:10));
         if(statsView==3){Inventory();return;}
         var rows=SelectedRuns();
+        if(rows.Any(x=>x.Partial))Body.Put(WrapText("含部分记录。只统计日志可见时段的拾取、消耗和用时，未完整记录的地图不参与效率排名。").Gap(bottom:10));
         if(statsView==1){History(rows.ToList());return;}
         var r=new Report(rows,book);
         if(rows.Length==0)
         {
-            Body.Put(Panel(V(Title("暂无地图记录"),WrapText("等待游戏日志出现进图记录，或切换时间范围。只归档已结束且已确认赛季的地图。").Gap(top:10))));return;
+            Body.Put(Panel(V(Title("暂无地图记录"),WrapText(MapHint+" 只归档已结束且已确认赛季的地图。").Gap(top:10))));return;
         }
         if(statsView==2){Ranking(r);return;}
         Body.Put(Cols([1,1,1,1],
@@ -54,7 +55,7 @@ public partial class MainWindow
         if(routes.Length==0)comparison.Put(T("结束地图后计算。",13,Muted));
         comparison.Put(Divider(),WrapText(RouteStats.Suggest(routes),White));
         Body.Put(Panel(comparison).Gap(top:14));
-        var best=rows.Where(x=>x.Closed&&x.Seconds>=10&&!x.Unknown(book).Any()).MaxBy(x=>x.Net(book));
+        var best=rows.Where(x=>x.Closed&&!x.Partial&&x.Seconds>=10&&!x.Unknown(book).Any()).MaxBy(x=>x.Net(book));
         var balance=V(Header("收支拆解",Badge($"未计价 {r.Missing.Length} 种",r.Missing.Length==0)),Divider());
         void Entry(string name,string value)=>balance.Put(Cols([1,0],T(name,14,Muted),T(value,14,White,true,true)).Gap(bottom:9));
         Entry("已估掉落",Num(r.Income)+" 火");Entry("开图消耗",Num(r.Expense)+" 火");

@@ -19,7 +19,7 @@ static class Program
                 using var f=File.Open(path,FileMode.CreateNew);
                 JsonSerializer.Serialize(f,new {d.Records,d.Incomplete,d.Logging,Maps=d.Runs.Count,r.Net,r.Seconds,r.Missing,Equipment=d.Gear.Count,d.Offline,d.Pickups,d.Rewards,d.Season,
                     Hero=d.Role.Title,d.Role.Level,Build=d.Role.Digest(d.Prices),d.Role.Inspections,Last=d.Role.Last?.Decision,
-                    Runs=d.Runs.Select(x=>new{x.Map,x.Pickups,x.Closed,Amount=x.Gains.Sum(p=>p.Value)}),
+                    Runs=d.Runs.Select(x=>new{x.Map,x.Pickups,x.Closed,x.Partial,x.Start,x.Seconds,Amount=x.Gains.Sum(p=>p.Value)}),
                     Stock=d.Stock.Count(),PriorAttributes=d.PreviousStats?.Count,Quotes=d.Prices.Market.Count,Stats=d.Stats.Count,
                     Sample=new[]{10103,11800,21000,21212,40900,40910,30100,30200,30300,30400}.Where(i=>d.Stats.Get(i)!=null).ToDictionary(i=>i,i=>d.Stats.Display(i))});
                 return 0;
@@ -54,6 +54,11 @@ static class Program
             using var desktop=new DesktopInstance();
             if(!desktop.First)return 0;
             var main=new MainWindow();
+            if(args is ["--tray"])
+            {
+                main.ShowActivated=false;
+                main.Loaded+=(_,_)=>{if(main.TrayAvailable)main.Hide();};
+            }
             desktop.Listen(main);
             app.SessionEnding+=(_,_)=>main.Quit();
             return app.Run(main);
@@ -82,10 +87,19 @@ public partial class MainWindow
             using var output=File.Create(Path.Combine(folder,name+".png"));
             enc.Save(output);
         }
+        void SaveOverlay()
+        {
+            var overlay=OverlayView();
+            overlay.Resources=Resources;
+            overlay.Measure(new Size(307,double.PositiveInfinity));
+            SaveFrame("overlay",307,(int)Math.Ceiling(overlay.DesiredSize.Height),overlay);
+            prefs.Folded=true;var folded=OverlayView();folded.Resources=Resources;
+            folded.Measure(new Size(307,double.PositiveInfinity));SaveFrame("folded",307,(int)Math.Ceiling(folded.DesiredSize.Height),folded);
+            prefs.Folded=false;
+        }
         if(input!=null)
         {
-            ClearContext();sample=false;file=input;data=input.Data;warning=LogHint;
-            Page(0);SaveFrame("live",1160,820);
+            BindPreview(input);SaveFrame("live",1160,820);SaveOverlay();
             feedInfo=book.Synced==default?"未联网":"已同步易火行情";
             Page(2);SaveFrame("prices",1160,820);SaveFrame("prices-small",940,620);
             priceScope=1;Page(2);SaveFrame("held",1160,820);
@@ -114,12 +128,7 @@ public partial class MainWindow
             SaveFrame("page-"+i,1160,820);
             SaveFrame("small-"+i,940,620);
         }
-        var overlay=OverlayView();
-        overlay.Resources=Resources;
-        overlay.Measure(new Size(307,double.PositiveInfinity));
-        SaveFrame("overlay",307,(int)Math.Ceiling(overlay.DesiredSize.Height),overlay);
-        prefs.Folded=true;var folded=OverlayView();folded.Resources=Resources;
-        folded.Measure(new Size(307,double.PositiveInfinity));SaveFrame("folded",307,(int)Math.Ceiling(folded.DesiredSize.Height),folded);
+        SaveOverlay();
         sample=false;data=new();ClearContext();Page(0);
         SaveFrame("start",1160,820);
     }

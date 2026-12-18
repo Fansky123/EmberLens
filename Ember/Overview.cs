@@ -18,13 +18,13 @@ public partial class MainWindow
             StackPanel Metric(string s,int id)=>V(T(s,12,Muted),T(stats.Display(id),22,White,true,true).Gap(top:5)).Gap(right:34);
             hero.Put(Row(T("角色属性快照",16,White,true),Badge($"已识别 {stats.Count} 项",true).Gap(12)),
                 Row(Metric("每秒法术伤害",10103),Metric("每秒攻击伤害",10100),Metric("总生命",40900),Metric("总魔力",40910)).Gap(top:18,bottom:16),
-                Row(Btn("全部属性",()=>Page(6),true),Btn("问 AI 教练",()=>Page(4)).Gap(10),T("等待地图事件",13,Muted).Gap(15)));
+                Row(Btn("全部属性",()=>Page(6),true),Btn("问 AI 教练",()=>Page(4)).Gap(10),T(MapStatus,13,Muted).Gap(15)));
         }
         else if(empty)
         {
             hero.Put(Row(Badge(Label,file!=null),T("火炬之光：无限   /   PC",13,Muted,true).Gap(12)),
-                T(file==null?"记录每一张图的收获":"日志已连接，等待入图",28,White,true).Gap(top:14),
-                T(file==null?"开启游戏日志后，选择游戏目录或 UE_game.log。":"从拾取和开图记录中计算已知收益。",14,Muted).Gap(top:8),
+                T(file==null?"记录每一张图的收获":MapStatus,28,White,true).Gap(top:14),
+                T(MapHint,14,Muted).Gap(top:8),
                 Row(Btn(file==null?"选择游戏目录":"检查日志",file==null?Folder:()=>Page(5),true,"\uE8B7"),Btn("查看示例",Demo).Gap(10)).Gap(top:21));
         }
         else if(report.EstimatedNet==null)
@@ -89,7 +89,7 @@ public partial class MainWindow
         {
             var b=Btn("",()=>{range=0;statsView=1;selection=data.Runs.IndexOf(run);Page(1);},false,"",true);
             b.Padding=new(0);b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-            b.Content=Table(sizes,[run.Map+(run.Closed?"":" · 进行中"),Duration(run.Seconds),Num(run.GrossEstimate(book)),Num(run.CostEstimate(book)),Num(run.Estimate(book))+(run.Unknown(book).Any()?" *":"")],false,run.Net(book)>=0?Mint:Red);
+            b.Content=Table(sizes,[run.DisplayMap+(run.Closed?"":" · 进行中"),Duration(run.Seconds),Num(run.GrossEstimate(book)),Num(run.CostEstimate(book)),Num(run.Estimate(book))+(run.Unknown(book).Any()?" *":"")],false,run.Net(book)>=0?Mint:Red);
             left.Put(b);
         }
         var loot=V(Header("掉落构成",Btn("交易行情  ›",()=>Page(2),false,"",true)));
@@ -127,7 +127,7 @@ public partial class MainWindow
                 var r=maps[i];var v=Value(r);bool known=picks||r.Estimate(book)!=null;double y=Y(known?v:0);
                 double width=Math.Min(35,each*.60),x=(i+.5)*each;
                 var block=new Border{Width=width,Height=Math.Max(2,Math.Abs(y-Y(0))),CornerRadius=new(3,3,1,1),
-                  Background=ColorOf(!known?Muted:v<0?Red:i==maps.Length-1?Orange:"#7085C9"),ToolTip=$"{r.Map}    {r.Pickups} 次拾取   {Num(r.Estimate(book))} 火    {Duration(r.Seconds)}",
+                  Background=ColorOf(!known?Muted:v<0?Red:i==maps.Length-1?Orange:"#7085C9"),ToolTip=$"{r.DisplayMap}    {r.Pickups} 次拾取   {Num(r.Estimate(book))} 火    {Duration(r.Seconds)}",
                   Cursor=System.Windows.Input.Cursors.Hand};
                 block.MouseLeftButtonUp+=(_,_)=>{range=0;statsView=1;selection=data.Runs.IndexOf(r);Page(1);};
                 Canvas.SetLeft(block,x-width/2);Canvas.SetTop(block,Math.Min(y,Y(0)));canvas.Put(block);
@@ -153,7 +153,7 @@ public partial class MainWindow
         {
             int j=i;var x=runs[i];
             var b=Btn("",()=>{selection=j;Draw();},false,"",true);
-            b.Content=Table([1.55,1,.83,1],[$"{j+1}. {x.Map}",x.Start.ToLocalTime().ToString("MM-dd HH:mm"),Duration(x.Seconds),x.Estimate(book) is decimal value?Num(value)+" 火":"暂无报价"],false,x.Net(book)>=0?Mint:Red);
+            b.Content=Table([1.55,1,.83,1],[$"{j+1}. {x.DisplayMap}",x.Start.ToLocalTime().ToString("MM-dd HH:mm"),Duration(x.Seconds),x.Estimate(book) is decimal value?Num(value)+" 火":"暂无报价"],false,x.Net(book)>=0?Mint:Red);
             b.Background=ColorOf(i==selection?"#303956":Base);b.Padding=new(8,3,8,3);b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
             list.Put(b);
         }
@@ -161,7 +161,7 @@ public partial class MainWindow
         {
             list.Put(Row(Btn("更早",()=>{selection=Math.Max(start-1,0);Draw();}),Btn("更新",()=>{selection=Math.Min(end,runs.Count-1);Draw();}).Gap(10)).Gap(top:10));
         }
-        var details=V(Header(r.Map,Badge(r.Closed?"已结束":"进行中",true)),T($"{r.Start.ToLocalTime():MM-dd HH:mm:ss}    用时 {Duration(r.Seconds)}    死亡 {r.Deaths} 次",13,Muted).Gap(top:8),Divider(),
+        var details=V(Header(r.DisplayMap,Badge(r.Closed?"已结束":"进行中",true)),T($"{r.Start.ToLocalTime():MM-dd HH:mm:ss}    用时 {Duration(r.Seconds)}    死亡 {r.Deaths} 次",13,Muted).Gap(top:8),Divider(),
             Header("已计价净收益",T(r.Estimate(book) is decimal net?Num(net)+" 火":"暂无报价",22,r.Net(book)<0?Red:Orange,true)),Divider());
         foreach(bool cost in new[]{false,true})
         {

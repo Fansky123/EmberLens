@@ -54,7 +54,7 @@ public static class Coach
             行情=movement==null?null:new {物品=prices.Name(movement.Id),当前有效价=prices.Price(movement.Id),来源=prices.Quote(movement.Id)?.Source,
                 库存=data.Stock.Where(x=>x.Id==movement.Id).Sum(x=>x.Quantity),摘要=movement.Summary,首个=movement.Rows.FirstOrDefault(),最新=movement.Rows.LastOrDefault()},
             统计=new {地图数=report.Maps.Length,图内秒数=(int)report.Seconds,已估掉落=report.Income,已估消耗=report.Expense,未计价种类=report.Missing.Length,死亡=report.Deaths},
-            最近地图=report.Maps.TakeLast(18).Select(x=>new {地图=x.Map,时长=(int)x.Seconds,死亡=x.Deaths,完成=x.Closed,单图净火=x.Estimate(data.Prices),缺价=x.Unknown(data.Prices).Count()}),
+            最近地图=report.Maps.TakeLast(18).Select(x=>new {地图=x.Map,时长=(int)x.Seconds,死亡=x.Deaths,完成=x.Closed,部分记录=x.Partial,单图净火=x.Estimate(data.Prices),缺价=x.Unknown(data.Prices).Count()}),
             主要掉落=report.Loot.Take(10).Select(i=>new {名称=data.Prices.Name(i.Id),数量=i.Count,单价=i.Price}),
             面板=data.Stats.Summary(),当前穿戴=data.Gear.Values.Take(14).Select(p=>new{槽位=p.Slot,基底=prices.Name(p.Base),物等=p.Level,传奇编号=p.Unique,词缀记录=p.Mods.Take(10)})
         };

@@ -22,11 +22,17 @@ public partial class MainWindow:Window
     int tab,selection=-1,requestId,scan;
     bool sample,loading,disposed;
     string warning="";
-    string Label=>sample?"示例数据":file==null?"未连接日志":loading?"正在读取":data.Offline?"上次游戏":data.Current!=null?"地图中":"跟踪日志";
+    string Label=>sample?"示例数据":loading?"正在读取":file==null?"未连接日志":data.Offline?"上次游戏":
+        data.Logging==false?"日志已关":data.InTown?"城镇中":data.Current!=null?"地图中":"跟踪日志";
+    string MapStatus=>loading?"正在读取日志":file==null?"尚未连接游戏日志":data.Offline?"上次游戏已结束":
+        data.Logging==false?"游戏详细日志已关闭":data.InTown?"已回城，下一张图自动计时":"尚未识别当前地图";
+    string MapHint=>loading?"读取完成后自动更新。":file==null?"开启游戏日志后，选择游戏目录或 UE_game.log。":
+        data.Offline?"再次进入角色后自动更新。":data.Logging==false?"在游戏设置里开启本地日志。":
+        data.InTown?"进入战斗地图后，自动记录用时和拾取。":"打开再关闭背包可刷新场景，切换地图时自动开始计时。";
     Button pin=null!;
     Window? overlay;
     Action? refreshStats;
-    string LogHint=>data.Logging==false?"游戏详细日志已关闭，请在游戏设置中开启本地日志。":
+    string LogHint=>data.Offline?"":data.Logging==false?"游戏详细日志已关闭，请在游戏设置中开启本地日志。":
         data.Records==0?"已连接，按 B 打开背包 → 信息 → 伤害、生存、其他。":"";
 
     public MainWindow(bool captureMode=false)
@@ -105,6 +111,12 @@ public partial class MainWindow:Window
         before="火焰伤害 23%\n最大生命 128\n冰冷抗性 15%";
         after="火焰伤害 42%\n最大生命 98\n冰冷抗性 8%";
         comparison=Coach.Compare(before,after);
+        Page(0);
+    }
+    internal void BindPreview(StreamLog input)
+    {
+        if(!capture)throw new InvalidOperationException();
+        ClearContext();sample=false;file=input;data=input.Data;warning=LogHint;
         Page(0);
     }
     void EndDemo()

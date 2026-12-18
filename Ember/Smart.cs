@@ -137,25 +137,41 @@ public partial class MainWindow
             if(!disposed){if(tab==4||tab==8&&member.SignedIn)Draw();UpdateOverlay();}
         }
     }
-    Border OverlayView()
+    internal Border OverlayView()
     {
         void Main(int page)=>OpenAt(page);
         var c=data.Role;
         var t=c.Last;
         var run=data.Current??data.Runs.LastOrDefault();
+        int pickups=report.Maps.Sum(x=>x.Pickups);
+        bool priced=report.EstimatedNet!=null&&(report.Loot.Length>0||report.Costs.Length>0);
         var title=Row(new Image{Source=Art("mark.png"),Width=21},T("  焰镜  ·  "+Label,12,Orange,true));
         var contents=V(Cols([1,0,0,0],title,
             Btn(prefs.Folded?"展开":"收起",()=>{prefs.Folded=!prefs.Folded;Save();UpdateOverlay();},false,"",true),
             Btn("主界面",()=>Main(0),false,"",true),Btn("×",ToggleOverlay,false,"",true)));
         bool recent=t!=null&&(sample||!data.Offline&&Math.Abs((data.Clock-t.At).TotalSeconds)<30&&(file==null||DateTime.UtcNow-file.LastWrite<TimeSpan.FromSeconds(35)));
         if(prefs.Folded)
-            contents.Put(T(alertNote!=""?alertNote:recent?$"{book.Name(t!.Id)}   ·   {t.Decision}":$"{run?.Map??"等待读取"}   ·   {Num(report.Hourly)} 火 / 时",13,Mint,true).Gap(top:6));
+            contents.Put(T(alertNote!=""?alertNote:recent?$"{book.Name(t!.Id)}   ·   {t.Decision}":
+                run==null?MapStatus:$"{(run.Closed?"上一张 · ":"")}{run.DisplayMap}   ·   "+
+                    (priced&&report.Hourly!=null?$"{Num(report.Hourly)} 火 / 时":$"拾取 {run.Pickups} 次"),13,Mint,true).Gap(top:6));
         else
         {
-            contents.Put(Cols([1,0],T("已计净收益",13,Muted),T(report.EstimatedNet is decimal total?Num(total)+" 火":"暂无报价",20,White,true,true)).Gap(top:8),
-                Cols([1,0],T($"{report.Maps.Length} 张    {Duration(report.Seconds)}",12,Muted),T(Num(report.Hourly)+" 火 / 时",14,Mint,true)).Gap(top:4),
-                Divider(),Cols([1,0],T(run==null?"等待入图":(run.Closed?"上一张  ":"")+run.Map,13),T(run==null?"—":Num(run.Estimate(book))+" 火",14,Orange,true)));
-            if(report.Missing.Length>0)contents.Put(T($"{report.Missing.Length} 种未计价",12,Muted).Gap(top:6));
+            if(run==null)
+                contents.Put(T(MapStatus,15,White,true).Gap(top:10),WrapText(MapHint,Muted).Gap(top:5));
+            else
+            {
+                string rate=priced?(report.Hourly!=null?Num(report.Hourly)+" 火 / 时":"满 30 秒显示时薪"):
+                    report.Missing.Length>0?"暂无报价":"等待首次拾取";
+                string value=run.Gains.Count==0&&run.Costs.Count==0?"":run.Estimate(book) is decimal net?Num(net)+" 火":"未计价";
+                contents.Put(Cols([1,0],T(priced?"已计净收益":"累计拾取",13,Muted),T(priced?Num(report.EstimatedNet)+" 火":$"{pickups} 次",20,White,true,true)).Gap(top:8),
+                    Cols([1,0],T($"{report.Maps.Length} 张    {Duration(report.Seconds)}",12,Muted),T(rate,13,priced?Mint:Muted,true)).Gap(top:4),
+                    Divider(),Cols([1,0],T((run.Closed?"上一张  ":"")+run.MapLabel,14,White,true),T(value,14,Orange,true)),
+                    Cols([1,0],T($"{(run.Partial?"部分记录":"本图用时")}    {Duration(run.Seconds)}",12,run.Partial?Orange:Muted),
+                        T($"拾取 {run.Pickups} 次",12,Muted)).Gap(top:5));
+                if(run.Partial)contents.Put(T($"从 {run.Start.ToLocalTime():HH:mm:ss} 起统计，仅含日志记录的时段",12,Muted).Gap(top:5));
+                if(data.LastMapGuide!="")contents.Put(WrapText("最近指引    "+data.LastMapGuide,Mint).Gap(top:5));
+            }
+            if(report.Missing.Length>0)contents.Put(T($"{report.Missing.Length} 种未计价"+(data.Season<=0&&!sample?"    ·    重进角色可读取赛季":""),12,Muted).Gap(top:6));
             if(alertNote!="")contents.Put(LineButton(T(alertNote,13,Orange,true),()=>{marketTab=3;Main(2);}));
             if(t!=null)
             {
@@ -165,7 +181,8 @@ public partial class MainWindow
             var tips=Guidance.For(data,report,prefs.Budget);
             var advice=report.Deaths>0?tips.FirstOrDefault(a=>a.Title.Contains("死亡"))??tips.First():tips.First();
             string text=autoKey==DecisionKey()&&autoReply!=""?autoReply:recent?t!.Guidance(report.Deaths):advice.Text;
-            contents.Put(Divider(),Cols([1,0],T(c.Level>0?$"Lv.{c.Level}    {c.Direction(book)}":"开荒教练",13,Orange,true),
+            string role=data.LoginGeneration==0&&!sample&&c.Trait>0?c.Title:c.Direction(book);
+            contents.Put(Divider(),Cols([1,0],T(c.Level>0?$"Lv.{c.Level}    {role}":"开荒教练",13,Orange,true),
                 Btn("详情",()=>Main(4),false,"",true)),T(text.Length>95?text[..95]+"…":text,13,White));
         }
         var wrap=Panel(contents,12,"#F1131828");

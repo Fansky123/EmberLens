@@ -26,6 +26,26 @@ static class Presentation
                     try
                     {
                         var view=new MainWindow(true);
+                        var overlay=new MainWindow(true);
+                        var log=new StreamLog("sample.log");
+                        string Text()
+                        {
+                            overlay.BindPreview(log);
+                            return string.Join(" ",Find<TextBlock>(overlay.OverlayView()).Select(b=>b.Text));
+                        }
+                        log.Data.Read("Log file closed");
+                        log.Data.Read("[2026.11.10-03.01.00:000] Log@ SetAllLogsOn! USE_GAME_LOG = true");
+                        var waiting=Text();
+                        check(waiting.Contains("尚未识别当前地图")&&waiting.Contains("关闭背包")&&!waiting.Contains("上次游戏")&&!waiting.Contains("0 火"),"overlay explains how to refresh an unknown scene");
+                        log.Data.Read("[2026.11.10-03.01.04:000] PageStack@ ScenePath = World'/Game/Art/Maps/01SD/SD_ShangGuZhanChang301/SD_ShangGuZhanChang301.SD_ShangGuZhanChang301'");
+                        log.Data.Read("ItemChange@ ProtoName=PickItem start");
+                        log.Data.Read("ItemChange@ Add Id=12345 BagNum=1 in PageId=102 SlotId=4");
+                        log.Data.Read("ItemChange@ ProtoName=PickItem end");
+                        var partial=Text();
+                        check(partial.Contains("上古战场")&&partial.Contains("部分记录")&&partial.Contains("累计拾取")&&partial.Contains("拾取 1 次")&&partial.Contains("地图中"),"overlay shows partial map and pickups when prices are missing");
+                        overlay.prefs.Folded=true;
+                        check(Text().Contains("上古战场 · 部分记录")&&Text().Contains("拾取 1 次"),"folded overlay keeps live map and pickup text");
+                        overlay.Quit();
                         view.prefs.Endpoint="http://127.0.0.1:3456/v1";
                         view.Page(4);
                         view.question="如何换装";

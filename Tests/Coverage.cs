@@ -33,8 +33,56 @@ static class Coverage
         if(m.SignedIn||m.Current!=null||config.Session!="")throw new Exception("logout");
         Console.WriteLine("wallet OK "+tier);
     }
+    static void CheckSceneTracking(Action<bool,string> check)
+    {
+        var d=new LogReader();
+        void Feed(int second,string record)=>d.Read($"[2026.11.10-09.00.{second:00}:000][  1]TLLua: Display: [Game] "+record);
+        string Scene(string name)=>$"PageStack@ ScenePath  = World'/Game/Art/Maps/01SD/{name}/{name}.{name}'";
+        const string on="Log@ SetAllLogsOn! USE_GAME_LOG = true";
+        const string off="Log@ SetAllLogsOff! USE_GAME_LOG = false";
+        const string zone="SD_ShangGuZhanChang301";
+        d.Read("Log file closed, 11/10/26 17:00:00");
+        Feed(1,off);Feed(2,Scene(zone));
+        check(!d.Offline&&d.Logging==false&&d.Runs.Count==0,"startup close superseded by live disabled logger");
+        Feed(2,"Loading@ PreLoadHeroId = 5001");
+        check(d.Role.Trait==5001&&d.Role.Hero==0&&d.Season==0,"CN preload can identify a known trait without inferring a season");
+        Feed(3,on);Feed(4,"PageStack@ ScenePath  = Loading");Feed(5,Scene("LoginScene"));
+        Feed(6,"PageStack@ ScenePath = World'/Game/Art/UIV2/LoginV2/Level/Maps/LoginScene.LoginScene'");
+        check(d.Logging==true&&!d.Offline&&d.Current==null,"mid-session logging skips menu and loading screens");
+        Feed(7,Scene(zone));Feed(8,Scene(zone));Feed(9,Scene(zone));
+        check(d.Runs.Count==1&&d.Current is {Partial:true,Map:"上古战场",Seconds:2},"first observed scene starts one partial run");
+        Feed(10,"ItemChange@ ProtoName=PickItem start");
+        Feed(10,"ItemChange@ Add Id=100300 BagNum=2 in PageId=102 SlotId=3");
+        Feed(10,"ItemChange@ ProtoName=PickItem end");
+        Feed(19,Scene(zone));
+        check(d.Pickups==1&&d.Current!.Gains[100300]==2,"mid-map capture keeps confirmed pickup");
+        Feed(19,"TaskMiniMapMgr:UpdateMiniMapGuide:RegisterCirclePos TaskId, CircleId, CombId, Title = 12 1 12_1 寻找出口");
+        Feed(19,"Chat: Title = 42 1 42_1 无关消息");
+        check(d.LastMapGuide=="寻找出口","overlay hint uses only the game map guide");
+        Feed(21,"LevelMgr@:LevelPath, Model = Content/Art/Maps/01SD/SD_DuiLongJuQiang211.umap");
+        Feed(22,Scene(zone));Feed(23,Scene("SD_DuiLongJuQiang211"));
+        check(d.Runs.Count==2&&d.Runs[0].Closed&&d.Current is {Partial:false,Map:"对龙巨墙"},"explicit map takes precedence over repeated scene snapshots");
+        check(d.LastMapGuide=="","next map drops the previous guide");
+        check(RouteStats.Rank(d.Runs,d.Prices).Length==0&&new Report(d.Runs,d.Prices).Export(d.Prices).Contains("部分记录"),"partial run marked in CSV and excluded from route comparisons");
+        Feed(24,off);Feed(25,on);Feed(28,Scene("SD_DuiLongJuQiang211"));
+        check(d.Runs.Count==2&&d.Current!.Partial&&d.Current.Start.Second==28,"stop and resume excludes unobserved map time");
+        Feed(30,"NetGame LogoutDone");Feed(31,Scene(zone));
+        check(d.Offline&&d.Current==null,"stale scene cannot revive logged out player");
+        check(d.Runs.Count==1&&d.Runs[0].Pickups==1,"empty partial scenes do not persist or skew totals");
+        Feed(32,on);Feed(33,Scene("MainCity"));Feed(34,Scene(zone));
+        check(!d.Offline&&d.InTown&&d.Current==null,"town is not a map and suppresses stale menus");
+        Feed(35,"LevelMgr@:LevelPath, Model = Content/Art/SD_YuanGuTongDao201.umap");
+        check(!d.InTown&&d.Current?.Map=="远古通道","next level exits town");
+        d.Read("Log file closed, 11/10/26 17:00:36");
+        check(d.Offline&&d.Current==null,"final close still ends the session");
+        Feed(37,on);
+        Feed(38,"LevelMgr@:LevelPath, Model = Content/Art/SD_Example999.umap");
+        Feed(39,"SwitchBattleAreaUtil:_JoinFightSuccess()");Feed(40,"+areaId [999999]");Feed(41,"+mapId [110099]");
+        check(d.Current is {Map:"SD_Example999",MapLabel:"地图 110099"},"show scene map ID without changing the archive key or exposing an instance ID");
+    }
     public static void CheckAll(Action<bool,string> check)
     {
+        CheckSceneTracking(check);
         DateTime now=DateTime.UtcNow;
         var d=new LogReader();
         void Feed(params string[] rows){foreach(var row in rows)d.Read(row);}

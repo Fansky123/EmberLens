@@ -13,6 +13,13 @@ public sealed class Run
     public DateTime Start {get;set;}
     public DateTime Last {get;set;}
     public bool Closed {get;set;}
+    public bool Partial {get;set;}
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplayMap=>Partial?MapLabel+" · 部分记录":MapLabel;
+    public int MapId {get;set;}
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string MapLabel=>Map.Contains('_')&&Map.All(c=>char.IsAsciiLetterOrDigit(c)||c=='_')?
+        MapId>0?$"地图 {MapId}":"战斗地图":Map;
     public int Deaths {get;set;}
     public int Pickups {get;set;}
     public Dictionary<int,long> Gains {get;set;}=[];
@@ -77,7 +84,7 @@ public class Report
             var u=Costs.Concat(Loot).First(x=>x.Price==null);
             tips.Add($"有 {Missing.Length} 种物品缺价。「{book.Name(u.Id)}」等暂不计入，采集到有效报价后会自动重算。");
         }
-        var done=Maps.Where(x=>x.Closed&&x.Seconds>=10&&!x.Unknown(book).Any()).ToArray();
+        var done=Maps.Where(x=>x.Closed&&!x.Partial&&x.Seconds>=10&&!x.Unknown(book).Any()).ToArray();
         if(done.Length>=3)
         {
             var best=done.MaxBy(x=>x.Net(book))!;
@@ -100,11 +107,11 @@ public class Report
     public string Export(Book book)
     {
         static string Q(string x)=>"\""+("=+-@\t\r".Contains(x.FirstOrDefault())?"'":"")+x.Replace("\"","\"\"")+"\"";
-        var b=new StringBuilder("地图,开图日志时间,地图秒数,已结算,掉落折火,消耗折火,预计手续费,已计价净火,缺价种数,死亡,拾取次数,物品清单\r\n");
+        var b=new StringBuilder("地图,统计起始日志时间,地图秒数,已结算,掉落折火,消耗折火,预计手续费,已计价净火,缺价种数,死亡,拾取次数,物品清单,部分记录\r\n");
         foreach(var r in Maps)
         {
             string Lines(Dictionary<int,long> m)=>string.Join(" / ",m.Select(x=>$"{book.Name(x.Key)} ×{x.Value}"));
-            b.AppendLine(FormattableString.Invariant($"{Q(r.Map)},{r.Start:yyyy-MM-dd HH:mm:ss},{(int)r.Seconds},{r.Closed},{r.GrossEstimate(book)},{r.CostEstimate(book)},{r.Fee(book)},{r.Estimate(book)},{r.Unknown(book).Count()},{r.Deaths},{r.Pickups},{Q("掉落 "+Lines(r.Gains)+" 消耗 "+Lines(r.Costs))}"));
+            b.AppendLine(FormattableString.Invariant($"{Q(r.Map)},{r.Start:yyyy-MM-dd HH:mm:ss},{(int)r.Seconds},{r.Closed},{r.GrossEstimate(book)},{r.CostEstimate(book)},{r.Fee(book)},{r.Estimate(book)},{r.Unknown(book).Count()},{r.Deaths},{r.Pickups},{Q("掉落 "+Lines(r.Gains)+" 消耗 "+Lines(r.Costs))},{r.Partial}"));
         }
         return b.ToString();
     }

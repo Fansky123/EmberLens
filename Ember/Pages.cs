@@ -65,7 +65,7 @@ public partial class MainWindow
                 WrapText("本机自动保留有赛季编号的已结束地图。按赛季和开图时间归档，重新读日志不会重复计入。").Gap(top:10))),
             TrayOptions().Gap(top:16),
             Panel(V(Title("统计口径"),WrapText("净收益 = 已计价掉落 − 开图消耗 − 预计手续费。仅对非初火源质掉落模拟卖出扣费。默认 0%，实际费率请按游戏调整。低于 30 秒不估算时薪。所有地图按最新有效报价重算。").Gap(top:11),Divider(),
-                T("焰镜   v0.2.1     独立制作的非官方工具",12,Muted))).Gap(top:16)).Gap(right:15),
+                T($"焰镜   v{typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}     独立制作的非官方工具",12,Muted))).Gap(top:16)).Gap(right:15),
             Panel(V(Header("自备 API",Badge("密钥仅本次有效",true)),WrapText("兼容 Chat Completions。自备 API 无需登录，费用由对应服务收取。自动分析默认关闭。").Gap(top:10),
                 T("接口地址",13,Muted).Gap(top:13,bottom:6),url,T("模型",13,Muted).Gap(top:13,bottom:6),model,
                 T("API Key",13,Muted).Gap(top:13,bottom:6),password,
