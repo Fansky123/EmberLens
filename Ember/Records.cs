@@ -134,6 +134,8 @@ public class Settings
     public bool MinimizeToTray {get;set;}=true;
     public bool CloseToTray {get;set;}
     public bool PriceBubble {get;set;}=true;
+    public bool GearBubble {get;set;}=true;
+    public bool ShowGrowth {get;set;}=true;
     public string Session {get;set;}="";
     public Dictionary<string,Threshold> Alerts {get;set;}=[];
     public double? X {get;set;}

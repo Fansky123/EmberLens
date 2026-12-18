@@ -21,7 +21,7 @@ public partial class MainWindow
     internal string DecisionKey()
     {
         var c=data.Role;
-        return $"{data.LoginGeneration}:{data.Season}:{c.Level}:{c.Trait}:{c.Last?.Signature}:"+
+        return $"{data.LoginGeneration}:{data.Season}:{c.Level}:{c.Trait}:{c.CurrentTrial?.Signature}:"+
             string.Join(",",c.Skills.OrderBy(p=>p.Key).Select(p=>p.Key+"/"+p.Value))+"|"+
             string.Join(",",data.Gear.OrderBy(p=>p.Key).Select(p=>p.Key+"/"+p.Value.Base))+"|"+
             string.Join(",",c.Talents.OrderBy(p=>p.Key))+$"|{report.Deaths}|{data.Runs.LastOrDefault()?.Key}:{data.Current==null}";
@@ -62,7 +62,7 @@ public partial class MainWindow
             if(MessageBox.Show(this,$"本次运行允许「{purpose}」自动调用 {ServiceLabel}？\n{terms}\n每次都会发送角色、游戏内装备比较、流派与刷图摘要。不会发送原日志、手填装备词条或截图。每分钟最多一次，本次还可调用 {TriggerGate.Cap-gate.Sent} 次。这是次数上限，不是金额上限。","确认自动调用与计费",MessageBoxButton.OKCancel,MessageBoxImage.Warning)!=MessageBoxResult.OK)return;
             autoConsent=ServiceVersion();
             if(gear)autoGear=true;else autoGuide=true;
-            lastDecision=DecisionKey();previousTrial=data.Role.Last?.Signature;pendingPrompt="";
+            lastDecision=DecisionKey();previousTrial=data.Role.CurrentTrial?.Signature;pendingPrompt="";
             Draw();
         }
         group.Put(new WrapPanel().With(Btn(autoGear?"关闭自动鉴定":"开启自动鉴定",()=>Switch(true),autoGear).Gap(right:8,bottom:6),
@@ -77,11 +77,11 @@ public partial class MainWindow
         var key=DecisionKey();
         if(lastDecision!=key)
         {
-            bool gear=previousTrial!=data.Role.Last?.Signature;
-            previousTrial=data.Role.Last?.Signature;
+            bool gear=previousTrial!=data.Role.CurrentTrial?.Signature;
+            previousTrial=data.Role.CurrentTrial?.Signature;
             lastDecision=key;autoKey=autoReply=pendingPrompt="";
             decisionAfter=DateTime.UtcNow.AddSeconds(2);
-            if(gear&&autoGear&&data.Role.Last!=null)pendingPrompt="只分析这一次游戏内装备比较，给出是否试穿及一条保留、出售或分解的依据，80 字以内。";
+            if(gear&&autoGear&&data.Role.CurrentTrial!=null)pendingPrompt="只分析这一次游戏内装备比较，给出是否试穿及一条保留、出售或分解的依据，80 字以内。";
             else if(!gear&&autoGuide)pendingPrompt="结合最新成长、穿戴和地图，给出最优先的一步、代价及验证方式，80 字以内。";
             if(tab==4&&cancel==null&&(autoGear||autoGuide))Draw();
             UpdateOverlay();
@@ -143,7 +143,8 @@ public partial class MainWindow
     {
         void Main(int page)=>OpenAt(page);
         var c=data.Role;
-        var t=c.Last;
+        var t=c.CurrentTrial;
+        activeUpgrade=c.LastUpgrade is {} candidate&&LiveTrial(candidate)?candidate:null;
         var run=data.Current??data.Runs.LastOrDefault();
         int pickups=report.Maps.Sum(x=>x.Pickups);
         bool priced=report.EstimatedNet!=null&&(report.Loot.Length>0||report.Costs.Length>0);
@@ -162,9 +163,22 @@ public partial class MainWindow
         var contents=V(head);
         if(overlayModeFailed)contents.Put(T("穿透切换未成功，请重新打开悬浮窗。",12,Orange).Gap(top:6));
         Border RuleLine()=>passive?new Border{Height=1,Margin=new Thickness(0,9,0,9),Background=ColorOf("#45FFFFFF")}:Divider();
-        bool recent=t!=null&&(sample||!data.Offline&&Math.Abs((data.Clock-t.At).TotalSeconds)<30&&(file==null||DateTime.UtcNow-file.LastWrite<TimeSpan.FromSeconds(35)));
+        Grid Changes(Trial trial)
+        {
+            TextBlock Metric(string label,decimal value,decimal original)
+            {
+                string delta=Trial.Delta(value,original);
+                // On a narrow overlay keep the percentage intact. The full pair
+                // and absolute delta remain available in Equipment.
+                if(delta.Length>13&&delta.IndexOf('（') is >0 and var open)
+                    delta=delta[(open+1)..^1];
+                return T(label+" "+delta,13,value<0?Orange:value>0?Mint:secondary,true);
+            }
+            return Cols([1.07,1],Metric("DPS",trial.Offense,trial.Attack),Metric("防御",trial.Survival,trial.Defense));
+        }
+        bool recent=t!=null&&LiveTrial(t);
         if(prefs.Folded)
-            contents.Put(T(alertNote!=""?alertNote:recent?$"{book.Name(t!.Id)}   ·   {t.Decision}":
+            contents.Put(T(activeUpgrade is {} up?"建议更换  ·  "+book.Name(up.Id):alertNote!=""?alertNote:recent?$"{book.Name(t!.Id)}   ·   {t.Decision}":
                 run==null?MapStatus:$"{(run.Closed?"上一张 · ":"")}{run.DisplayMap}   ·   "+
                     (priced&&report.Hourly!=null?$"{Num(report.Hourly)} 火 / 时":$"拾取 {run.Pickups} 次"),13,Mint,true).Gap(top:6));
         else
@@ -189,15 +203,27 @@ public partial class MainWindow
             if(t!=null)
             {
                 contents.Put(RuleLine(),Cols([1,0],T((recent?"":"上次 · ")+book.Name(t.Id),14,White,true),
-                    passive?T(t.Decision,13,secondary,true):Btn(t.Decision,()=>Main(3),false,"",true)),T(t.Summary,13,t.Offense>=0&&t.Survival>=0?Mint:Orange).Gap(top:4));
+                    passive?T(!recent&&t.Upgrade?"历史对比":t.Decision,13,t.Upgrade&&recent?Mint:secondary,true):Btn(!recent&&t.Upgrade?"历史对比":t.Decision,()=>Main(3),t.Upgrade&&recent,"",!(t.Upgrade&&recent))),Changes(t).Gap(top:4));
             }
+            if(activeUpgrade is {} earlier&&earlier!=t)
+                contents.Put(T("刚才可换  ·  "+book.Name(earlier.Id),14,Mint,true).Gap(top:6),Changes(earlier));
             var tips=Guidance.For(data,report,prefs.Budget);
             var advice=report.Deaths>0?tips.FirstOrDefault(a=>a.Title.Contains("死亡"))??tips.First():tips.First();
-            string text=autoKey==DecisionKey()&&autoReply!=""?autoReply:recent?t!.Guidance(report.Deaths):advice.Text;
-            string role=data.LoginGeneration==0&&!sample&&c.Trait>0?c.Title:c.Direction(book);
+            string text=recent&&t!.Upgrade?t.Guidance(report.Deaths):autoKey==DecisionKey()&&autoReply!=""?autoReply:recent?t!.Guidance(report.Deaths):advice.Text;
+            string role=data.LoginGeneration==0&&!sample&&c.Trait>0?c.Title:Growth() is {Main:not null} plan&&plan.Main.Id!=c.Layout().FirstOrDefault()?.Id?plan.MainName+" · 主输出":c.Direction(book);
             var heading=T(c.Level>0?$"Lv.{c.Level}    {role}":"开荒教练",13,Orange,true);
             contents.Put(RuleLine(),passive?heading:Cols([1,0],heading,Btn("详情",()=>Main(4),false,"",true)),
                 T(text.Length>95?text[..95]+"…":text,13,White).Gap(top:4));
+            if(prefs.ShowGrowth&&c.Skills.Count>0&&data.Logging!=false&&Growth() is {Main:not null} g)
+            {
+                contents.Put(RuleLine());
+                void Hint(string label,string line,bool skill)
+                {
+                    var content=T(line,12.5,White);
+                    contents.Put(Cols([-43,1],T(label,12.5,Mint,true),passive?content:LineButton(content,()=>{growthSkills=skill;Main(9);})).Gap(top:skill?6:0));
+                }
+                Hint("天赋",g.TalentHint,false);Hint("技能",g.SkillHint,true);
+            }
         }
         if(passive)
         {

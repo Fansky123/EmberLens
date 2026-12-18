@@ -110,13 +110,20 @@ sealed class GearReader
         }
         if(path.Length>=4&&path[0] is "geniusInfos" or "skills")
         {
+            bool skill=path[0]=="skills";
+            if(!skill&&path[^1]=="geniusCareerId"&&n>0&&int.TryParse(path[^2],out int index))
+                Role.Careers[index]=n;
             string key=string.Join(".",path[..^1]);
             var node=nodes.GetValueOrDefault(key);
-            if(path[^1] is "Id" or "GeniusId" or "BaseId" or "id")node.id=LogReader.Number(raw.Split('_')[0]);
-            if(path[^1] is "Level" or "Lv" or "level")node.level=n;
-            if(nodes.Count<4096)nodes[key]=node;
+            if(path[^1] is "Id" or "GeniusId" or "geniusId" or "BaseId" or "id")node.id=LogReader.Number(raw.Split('_')[0]);
+            else if(path[^1] is "Level" or "Lv" or "level"||(!skill&&path[^1]=="point"))node.level=n;
+            else return;
+            if(nodes.Count>=4096&&!nodes.ContainsKey(key))return;
+            nodes[key]=node;
+            // The CN login snapshot includes every node. Unallocated entries omit +point.
+            if(!skill&&node.id>0&&path.Contains("geniusList"))Role.BoardNodes.Add(node.id);
             if(node.id>0&&node.level is >0 and <=200)
-                (path[0]=="skills"?Role.SkillLevels:Role.Talents)[node.id]=node.level;
+                (skill?Role.SkillLevels:Role.Talents)[node.id]=node.level;
         }
         if(path.Length>=4&&path[0]=="skillLayout"&&path[1]=="slots")
         {

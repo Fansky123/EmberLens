@@ -33,7 +33,7 @@ public partial class MainWindow
         var banner=Panel(V(Row(Badge(c.Level>0?"Lv. "+c.Level:"等级待同步",true),
             T(data.Season>0?"赛季 "+data.Season:sample?"演练角色":"赛季待同步",13,Muted).Gap(12)),
             T(c.Title,25,White,true).Gap(top:9),T(c.Direction(book),15,Orange,true).Gap(top:6),
-            Row(Btn("开荒建议",()=>Page(4),true),Btn("装备鉴定",()=>Page(3)).Gap(10),Btn("流派与预算",()=>Page(5)).Gap(10)).Gap(top:14)),22);
+            Row(Btn("天赋助手",()=>OpenGrowth(false),true),Btn("技能加点助手",()=>OpenGrowth(true)).Gap(10),Btn("开荒建议",()=>Page(4)).Gap(10),Btn("装备鉴定",()=>Page(3)).Gap(10),Btn("流派与预算",()=>Page(5)).Gap(10)).Gap(top:14)),22);
         banner.Background=new ImageBrush(Art("rift.png")){Stretch=Stretch.Fill};
         Body.Put(banner);
         var equip=V(Header("当前穿戴",Badge(data.Gear.Count+" 个槽位",true)),Divider());
@@ -68,8 +68,8 @@ public partial class MainWindow
         if(c.Skills.Count==0)skills.Put(WrapText("等待技能栏记录。游戏商店的可学列表不会算作已装备技能。"));
         skills.Put(Divider(),Header("英雄特性与天赋",Btn("查百科",()=>WikiCategory(2),false,"",true)));
         if(c.Trait==5001)skills.Put(WrapText("冰结之心利用冰冷技能积攒冰能量，满能量触发冰霜脉冲。",White).Gap(top:8));
-        if(c.Careers.Count>0)skills.Put(WrapText("天赋板    "+string.Join("  ·  ",c.Careers.Values.Select(x=>"#"+x))).Gap(top:8));
-        skills.Put(WrapText(c.Talents.Count>0?string.Join("   ",c.Talents.Select(x=>$"节点 #{x.Key}  Lv.{x.Value}")):
+        if(c.Careers.Count>0)skills.Put(WrapText("天赋板    "+string.Join("  ·  ",c.Careers.Values.Select(TalentNode.BoardName))).Gap(top:8));
+        skills.Put(WrapText(c.Talents.Count>0?string.Join("   ",c.Talents.Select(x=>TalentNode.Describe(x.Key,x.Value))):
             "没有读到已分配节点。可在教练页粘贴天赋截图补充。").Gap(top:8));
         Body.Put(Cols([1.1,1],Panel(equip).Gap(right:14),Panel(skills)).Gap(top:14));
         var tip=Guidance.For(data,report,prefs.Budget).First();
@@ -110,9 +110,9 @@ public partial class MainWindow
     {
         var c=data.Role;
         var auto=V(Header("游戏内换装预览",Badge(c.Inspections+" 次对比",c.Last!=null)),Divider());
-        if(c.Last is {} t)
+        if(c.CurrentTrial is {} t)
         {
-            auto.Put(Cols([1,0],T(book.Name(t.Id),21,White,true),Badge(t.Decision,t.Decision=="建议试穿")),
+            auto.Put(Cols([1,0],T(book.Name(t.Id),21,White,true),Badge(t.Decision,t.Upgrade)),
                 T($"基底 #{t.Id}   ·   {(t.Gold>0?"金色编号 #"+t.Gold:"品质未确认")}   ·   {t.At.ToLocalTime():MM-dd HH:mm:ss}",12,Muted).Gap(top:6));
             void Pair(string name,decimal old,decimal next)
             {
@@ -125,10 +125,12 @@ public partial class MainWindow
                 Btn("查看基底",()=>LookUp(t.Id)).Gap(9)).Gap(top:14));
         }
         else auto.Put(WrapText("在游戏背包里查看装备。游戏写出同一件装备的 DPS 和防御对比后，这里会自动显示试穿建议。"),Btn("查看当前穿戴",()=>Page(6)).Gap(top:14));
+        if(c.LastUpgrade is {} best&&best!=c.CurrentTrial&&LiveTrial(best))
+            auto.Put(Divider(),T("刚才可换  ·  "+book.Name(best.Id),16,Mint,true),WrapText(best.Summary,White));
         var recent=V(Header("最近比较",Badge("相同结果合并")),Divider());
         foreach(var r in c.Recent.Take(7))
             recent.Put(LineButton(Table([1.28,.83,.83,1.15],[book.Name(r.Id),r.Offense.ToString("+0.##;-0.##;0"),r.Survival.ToString("+0.##;-0.##;0"),r.Decision],
-                false,r.Decision=="建议试穿"?Mint:Muted,false),()=>ShowText($"{book.Name(r.Id)}    {r.At.ToLocalTime():MM-dd HH:mm:ss}\n{r.Summary}\n{r.Guidance(report.Deaths)}\n{Guidance.Value(data,r)}")));
+                false,r.Upgrade?Mint:Muted,false),()=>ShowText($"{book.Name(r.Id)}    {r.At.ToLocalTime():MM-dd HH:mm:ss}\n{r.Summary}\n{r.Guidance(report.Deaths)}\n{Guidance.Value(data,r)}")));
         recent.Put(WrapText("依次为装备、DPS 变化、防御变化与建议。面板未覆盖技能机制、条件词缀与实际战斗表现。").Gap(top:10));
         Body.Put(Cols([1.16,1],Panel(auto).Gap(right:14),Panel(recent)));
     }
@@ -151,7 +153,7 @@ public partial class MainWindow
             foreach(var (id,num) in materials)
                 rows.Put(Cols([1,0],Table([1,1,1],[book.Name(id),"× "+num,Num(book.Price(id)*num)+" 火"]),
                     Btn("移除",()=>{materials.Remove(id);Refresh();},false,"",true)));
-            note.Text=Guidance.Craft(materials,book,prefs.Budget,data.Role.Last);
+            note.Text=Guidance.Craft(materials,book,prefs.Budget,data.Role.CurrentTrial);
         }
         Refresh();
         Body.Put(Panel(V(Header("打造试算",Badge("自动取价",true)),tabs.Gap(top:12),

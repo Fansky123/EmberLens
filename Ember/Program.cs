@@ -18,7 +18,7 @@ static class Program
                 var r=new Report(d.Runs,d.Prices);
                 using var f=File.Open(path,FileMode.CreateNew);
                 JsonSerializer.Serialize(f,new {d.Records,d.Incomplete,d.Logging,Maps=d.Runs.Count,r.Net,r.Seconds,r.Missing,Equipment=d.Gear.Count,d.Offline,d.Pickups,d.Rewards,d.Season,
-                    Hero=d.Role.Title,d.Role.Level,Build=d.Role.Digest(d.Prices),d.Role.Inspections,Last=d.Role.Last?.Decision,
+                    Hero=d.Role.Title,d.Role.Level,TalentPoints=d.Role.Talents.Values.Sum(),Talents=d.Role.Talents.Count,BoardNodes=d.Role.BoardNodes.Count,SkillLevels=d.Role.SkillLevels.Count,Build=d.Role.Digest(d.Prices),d.Role.Inspections,Last=d.Role.Last?.Decision,
                     Runs=d.Runs.Select(x=>new{x.Map,x.Pickups,x.Closed,x.Partial,x.Start,x.Seconds,Amount=x.Gains.Sum(p=>p.Value)}),
                     Stock=d.Stock.Count(),PriorAttributes=d.PreviousStats?.Count,Quotes=d.Prices.Market.Count,Stats=d.Stats.Count,
                     Sample=new[]{10103,11800,21000,21212,40900,40910,30100,30200,30300,30400}.Where(i=>d.Stats.Get(i)!=null).ToDictionary(i=>i,i=>d.Stats.Display(i))});
@@ -109,6 +109,7 @@ public partial class MainWindow
             Page(2);SaveFrame("prices",1160,820);SaveFrame("prices-small",940,620);
             priceScope=1;Page(2);SaveFrame("held",1160,820);
             Page(3);SaveFrame("panel",1160,820);
+            OpenGrowth(false);SaveFrame("talents",1160,820);OpenGrowth(true);SaveFrame("growth",1160,820);
             Page(6);SaveFrame("hero",1160,820);
             pastStats=true;Draw();SaveFrame("prior",1160,1420);pastStats=false;
             Page(1);SaveFrame("farm",1160,820);
@@ -127,13 +128,14 @@ public partial class MainWindow
             }
             return;
         }
-        for(int i=0;i<9;i++)
+        for(int i=0;i<10;i++)
         {
             Page(i);
             SaveFrame("page-"+i,1160,820);
             SaveFrame("small-"+i,940,620);
         }
         SaveOverlay();
+        OpenGrowth(true);SaveFrame("growth",1160,820);SaveFrame("growth-small",940,620);
         sample=false;data=new();ClearContext();Page(0);
         SaveFrame("start",1160,820);
     }

@@ -33,6 +33,8 @@ public partial class MainWindow
             var through=Command("启用鼠标穿透",()=>SetClickThrough(!ClickThrough));
             var fold=Command("收起悬浮窗",ToggleFolded);
             commands.Items.Add(new Forms.ToolStripSeparator());
+            Command("装备鉴定",()=>OpenAt(3));
+            Command("加点助手",()=>OpenAt(9));
             Command("刷图统计",()=>OpenAt(1));
             Command("交易行情",()=>OpenAt(2));
             Command("个人中心",()=>OpenAt(8));
@@ -51,7 +53,7 @@ public partial class MainWindow
             notification=new Forms.NotifyIcon{Icon=notificationIcon,ContextMenuStrip=commands,Text="焰镜 · 点击打开，右键显示菜单",Visible=true};
             notification.MouseClick+=(_,e)=>{if(e.Button==Forms.MouseButtons.Left)Dispatcher.InvokeAsync(RestoreMain);};
             notification.MouseDoubleClick+=(_,e)=>{if(e.Button==Forms.MouseButtons.Left)Dispatcher.InvokeAsync(RestoreMain);};
-            notification.BalloonTipClicked+=(_,_)=>Dispatcher.InvokeAsync(()=>{if(!disposed){marketTab=3;OpenAt(2);}});
+            notification.BalloonTipClicked+=(_,_)=>Dispatcher.InvokeAsync(()=>{if(!disposed){if(gearBalloon)OpenAt(3);else{marketTab=3;OpenAt(2);}}});
             StateChanged+=TrayState;
             Closing+=CheckClose;
         }
@@ -98,6 +100,7 @@ public partial class MainWindow
     void NotifyPrice(string message)
     {
         if(!prefs.PriceBubble||notification==null||sample||capture||string.IsNullOrEmpty(message))return;
+        gearBalloon=false;
         try{notification.ShowBalloonTip(6500,"焰镜 · 到价提醒",message.Length>200?message[..200]+"…":message,Forms.ToolTipIcon.Info);}
         catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
     }
@@ -115,6 +118,7 @@ public partial class MainWindow
             Option("最小化时收进托盘",prefs.MinimizeToTray,v=>prefs.MinimizeToTray=v),
             Option("关闭主窗口时收进托盘",prefs.CloseToTray,v=>prefs.CloseToTray=v),
             Option("到价时显示 Windows 通知",prefs.PriceBubble,v=>prefs.PriceBubble=v),
+            Option("未开悬浮窗时，装备升级发 Windows 通知",prefs.GearBubble,v=>prefs.GearBubble=v),
             WrapText(info).Gap(top:10)));
     }
 }

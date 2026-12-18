@@ -8,7 +8,7 @@ public partial class MainWindow
 {
     string Snapshot(bool automatic=false)=>Coach.Context(data,sample,prefs.Build,automatic?"":before,automatic?"":after,prefs.Budget,
         automatic?report:new Report(SelectedRuns(),book),!automatic&&focusId>0?tape.Get(focusId,days,book):null,
-        automatic?0:wikiId,!automatic&&materials.Any()?Guidance.Craft(materials,book,prefs.Budget,data.Role.Last):"");
+        automatic?0:wikiId,!automatic&&materials.Any()?Guidance.Craft(materials,book,prefs.Budget,data.Role.CurrentTrial):"");
     void Chat()
     {
         var left=V(Header("开荒与流派",Badge("离线免费",true)),Divider());

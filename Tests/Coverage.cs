@@ -121,7 +121,7 @@ static class Coverage
         Feed(attack,defense,attack,defense);
         check(d.Role.Inspections==2&&d.Role.Recent.Count==1&&d.Role.Last?.Decision=="保留现装"&&d.Role.Last.Survival==-1.610m,"paired trial deduplicates without losing decimal changes");
         Feed(attack,defense.Replace("122.","128."));
-        check(d.Role.Recent.Count==2&&d.Role.Last!.Decision=="建议试穿","same base different roll stays distinct");
+        check(d.Role.Recent.Count==2&&d.Role.Last!.Decision=="建议更换","same base different roll stays distinct");
         Feed(attack);Time(90);Feed(defense);
         check(d.Role.Inspections==3,"late panel pair ignored");
         Feed("FPlatformMisc::RequestExit(0)");

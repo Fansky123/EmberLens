@@ -162,13 +162,13 @@ public sealed class LogReader
         if(s[0]=='['&&s.Length>=25&&s[24]==']'&&
            DateTime.TryParseExact(s.AsSpan(1,23),"yyyy.MM.dd-HH.mm.ss:fff",CultureInfo.InvariantCulture,DateTimeStyles.None,out var time))
         {
-            if(Clock!=default&&(Clock-time>TimeSpan.FromMinutes(1)||time-Clock>TimeSpan.FromHours(2))){End();session=default;prevArea=level=proto="";}
+            if(Clock!=default&&(Clock-time>TimeSpan.FromMinutes(1)||time-Clock>TimeSpan.FromHours(2))){Role.InvalidateTrial();End();session=default;prevArea=level=proto="";}
             Clock=DateTime.SpecifyKind(time,DateTimeKind.Utc);
 
             if(Current is {} r&&time>r.Last)r.Last=time;
         }
         if(s.Contains("::RequestExit(")||s.Contains("exit requested",StringComparison.OrdinalIgnoreCase)||s.StartsWith("Log file closed")||s.Contains("NetGame LogoutDone"))
-        {End();session=default;Offline=true;InTown=false;prevArea=level=proto="";typedMap=joining=false;gear=null;Revision++;return;}
+        {Role.InvalidateTrial();End();session=default;Offline=true;InTown=false;prevArea=level=proto="";typedMap=joining=false;gear=null;Revision++;return;}
         // On CN clients the startup logger closes before the gameplay logger starts
         // writing to the same file. A later switch supersedes that close marker.
         if(s.Contains("Log@ SetAllLogsOn! USE_GAME_LOG = true"))
@@ -178,7 +178,7 @@ public sealed class LogReader
         if(s.Contains("Log@ SetAllLogsOff! USE_GAME_LOG = false"))
         {
             if(Current is {} interrupted){interrupted.Partial=true;End();}
-            Logging=false;Offline=false;InTown=false;typedMap=joining=false;gear=null;
+            Role.InvalidateTrial();Logging=false;Offline=false;InTown=false;typedMap=joining=false;gear=null;
             session=default;prevArea=level=proto="";nextCost.Clear();slots.Clear();exchange.Clear();
             Revision++;return;
         }

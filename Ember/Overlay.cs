@@ -115,7 +115,7 @@ public partial class MainWindow
         };
         win.Closing+=(_,_)=>overlayInput?.Dispose();
         win.Closed+=(_,_)=>{
-            prefs.X=win.Left;prefs.Y=win.Top;overlay=null;overlayInput=null;overlayModeFailed=false;
+            prefs.X=win.Left;prefs.Y=win.Top;overlay=null;activeUpgrade=null;overlayInput=null;overlayModeFailed=false;
             if(!disposed)prefs.RememberOverlay=false;
             Save();refreshOverlayOptions?.Invoke();
         };
@@ -166,6 +166,8 @@ public partial class MainWindow
                 "快捷键已被占用，可用此开关"+(TrayAvailable?"或托盘右键菜单":"")+"切换。";
             status.Foreground=ColorOf(overlayModeFailed||overlayInput!=null&&OverlayShortcut==null?Orange:Muted);
         }
+        var hints=new CheckBox{Content="悬浮窗显示天赋和技能加点提示",IsChecked=prefs.ShowGrowth,Foreground=ColorOf(White),FontSize=14,VerticalContentAlignment=VerticalAlignment.Center};
+        hints.Click+=(_,_)=>{prefs.ShowGrowth=hints.IsChecked==true;Save();UpdateOverlay();};
         through.Click+=(_,_)=>SetClickThrough(through.IsChecked==true);
         slider.ValueChanged+=(_,_)=>{
             prefs.OverlayBackground=(int)slider.Value;
@@ -173,6 +175,6 @@ public partial class MainWindow
         };
         refreshOverlayOptions=Refresh;Refresh();
         return Panel(V(Header("悬浮窗",Badge("即时保存",true)),through.Gap(top:14),status.Gap(top:9),
-            Cols([1,0],T("穿透时背景不透明度",13,Muted),percent).Gap(top:16),slider.Gap(top:8)));
+            Cols([1,0],T("穿透时背景不透明度",13,Muted),percent).Gap(top:16),slider.Gap(top:8),hints.Gap(top:16)));
     }
 }

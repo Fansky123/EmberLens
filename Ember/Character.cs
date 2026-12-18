@@ -7,7 +7,8 @@ public sealed record Trial(int Id,int Gold,decimal Attack,decimal NextAttack,dec
     public decimal Offense=>NextAttack-Attack;
     public decimal Survival=>NextDefense-Defense;
     public string Signature=>FormattableString.Invariant($"{Id}/{Gold}/{Attack}/{NextAttack}/{Defense}/{NextDefense}");
-    public string Decision=>Offense>=0&&Survival>=0&&(Offense>0||Survival>0)?"建议试穿":
+    public bool Upgrade=>Attack>0&&Defense>0&&Offense>=0&&Survival>=0&&(Offense>0||Survival>0);
+    public string Decision=>Upgrade?"建议更换":(Attack<=0||Defense<=0)?"核对面板":
         Offense==0&&Survival==0?"面板持平":Offense<=0&&Survival<=0?"保留现装":"按需求取舍";
     public static string Delta(decimal value,decimal original)
     {
@@ -18,11 +19,12 @@ public sealed record Trial(int Id,int Gold,decimal Attack,decimal NextAttack,dec
     public string Summary=>$"DPS {Delta(Offense,Attack)}   防御 {Delta(Survival,Defense)}";
     public string Guidance(int deaths)=>Decision switch
     {
-        "建议试穿"=>"先保留原装。若没有损失关键抗性、技能等级或触发词缀，再换上。",
+        "建议更换"=>"面板有提升且另一项不降。核对关键抗性、技能等级和触发词缀，确认无损失再换上。",
+        "核对面板"=>"原装备的伤害或防御基数为零，先核对完整属性，暂不建议更换。",
         "面板持平"=>"核对技能等级、抗性、触发条件和移动速度。面板持平也可能有功能收益。",
         "保留现装"=>"先留现装。候选若无专属词缀、交易价值或其他流派用途，再考虑分解。",
         _=>deaths>0?(Survival>0?"近期有死亡，优先试防御提升，复测同图耗时。":"近期有死亡，暂缓牺牲防御，先补抗性或回复。"):
-            Offense>0?"提速会损失防御，先确认生存余量，用同图比较通关时间。":"防御换输出，遇到容易暴毙的地图再试穿。"
+            Offense>0?"提速会损失防御，先确认生存余量，用同图比较通关时间。":"防御提升但会损失输出，生存吃紧时再试穿。"
     };
 }
 public record Socket(int Slot,int Id,int[] Links);
@@ -30,6 +32,9 @@ public sealed class Character
 {
     public int Hero, Trait, Level;
     public readonly Dictionary<int,int> Skills=[], Careers=[],Talents=[],SkillLevels=[];
+    public readonly HashSet<int> BoardNodes=[];
+    public Trial? LastUpgrade {get;private set;}
+    public Trial? CurrentTrial {get;private set;}
     public readonly List<Trial> Recent=[];
     public int Inspections {get;private set;}
     public int Revision {get;private set;}
@@ -59,10 +64,22 @@ public sealed class Character
     public bool HasTag(int id,string phrase)=>(Library.Index.GetValueOrDefault(id)?.Tags??"").Split('、').Contains(phrase);
     public string Digest(Book b)=>string.Join("  /  ",Layout().Select(s=>b.Name(s.Id)+
         (s.Links.Length>0?" + "+string.Join(" + ",s.Links.Select(b.Name)):"")));
-    public void Changed()=>Revision++;
+    public void Changed()
+    {
+        Revision++;
+        InvalidateTrial();
+    }
+    public void InvalidateTrial()
+    {
+        LastUpgrade=CurrentTrial=null;
+        pending=null;
+    }
     public void Inspect(Trial trial)
     {
         Inspections++;
+        if(LastUpgrade is {} last&&(last.Attack!=trial.Attack||last.Defense!=trial.Defense))LastUpgrade=null;
+        CurrentTrial=trial;
+        if(trial.Upgrade)LastUpgrade=trial;
         Recent.RemoveAll(r=>r.Signature==trial.Signature);
         Recent.Insert(0,trial);
         if(Recent.Count>30)Recent.RemoveAt(30);
@@ -71,7 +88,8 @@ public sealed class Character
     (int Id,int Gold,decimal Old,decimal New,DateTime At)? pending;
     static readonly Regex Pair=new(@"AttributeMgr:Log\(BaseId=(\d+),\s*GoldId=(\d+)\)\s+(DPS|DEF):\s*([\d.eE+-]+)\s*->\s*([\d.eE+-]+)",RegexOptions.NonBacktracking);
     static readonly Regex Lv=new(@"AttrUtils:(?:SetPlayerLv|_UpdateSceneLevel PlayerLv)\s*=\s*(\d+)");
-    static readonly Regex Node=new(@"(?:GeniusMgr|TalentMgr)@.*?\b(?:GeniusId|TalentId|NodeId)\s*=\s*(\d+).{0,60}?\b(?:Level|Lv)\s*=\s*(\d+)",RegexOptions.NonBacktracking);
+    static readonly Regex Node=new(@"(?:GeniusMgr|TalentMgr)[@:].*?\b(?:GeniusId|TalentId|NodeId)\s*=\s*(\d{1,9})\b.{0,60}?\b(?:Level|Lv|Point)\s*=\s*(\d{1,3})\b",RegexOptions.NonBacktracking|RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    static readonly Regex SkillUp=new(@"\bSkillMgr[@:].*?\bSkillId\s*=\s*(\d{1,8})(?:_[\w-]+)?\b.{0,60}?\b(?:Level|Lv)\s*=\s*(\d{1,3})\b",RegexOptions.NonBacktracking|RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     public bool Feed(string s,DateTime at)
     {
         if(s.Contains("PlayerLv")&&Lv.Match(s) is {Success:true} lv)
@@ -80,12 +98,18 @@ public sealed class Character
             if(n<=0||n>200||n==Level)return false;
             Level=n;Changed();return true;
         }
-        if((s.Contains("GeniusMgr@")||s.Contains("TalentMgr@"))&&Node.Match(s) is {Success:true} node)
+        if((s.Contains("GeniusMgr")||s.Contains("TalentMgr"))&&Node.Match(s) is {Success:true} node)
         {
             int id=LogReader.Number(node.Groups[1].Value),n=LogReader.Number(node.Groups[2].Value);
-            if(id<=0||n>200)return false;
+            if(id<=0||n>200||Talents.GetValueOrDefault(id)==n)return false;
             if(n==0)Talents.Remove(id);else Talents[id]=n;
             Changed();return true;
+        }
+        if(s.Contains("SkillMgr")&&SkillUp.Match(s) is {Success:true} skill)
+        {
+            int id=LogReader.Number(skill.Groups[1].Value),n=LogReader.Number(skill.Groups[2].Value);
+            if(n is <=0 or >200||!Skills.ContainsValue(id)||SkillLevels.GetValueOrDefault(id)==n)return false;
+            SkillLevels[id]=n;Changed();return true;
         }
         if(!s.Contains("AttributeMgr:Log")||Pair.Match(s) is not {Success:true} m)return false;
         var g=m.Groups;

@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const root = fs.realpathSync(path.resolve(__dirname, '..'));
 const version = fs.readFileSync(path.join(root, 'Ember/Ember.csproj'), 'utf8').match(/<Version>([\d.]+)<\/Version>/)[1];
 const files = new Set(['.gitignore','.gitattributes','LICENSE','README.md','NOTICE.txt','docs/source.md',
-  'docs/demo/overview.png','docs/demo/market.png',
+  'docs/demo/overview.png','docs/demo/market.png','docs/demo/talents.png','docs/demo/skills.png',
   'scripts/release.cjs','scripts/source.cjs','deploy/ember.caddy','deploy/ember.service',
   'server/go.mod','server/go.sum','server/README.md','server/LICENSE.Tavern']);
 const include = (dir, pattern) => {
@@ -15,7 +15,7 @@ const include = (dir, pattern) => {
     if(pattern.test(file)) files.add(dir+'/'+file);
   }
 };
-include('Ember',/^(?:[A-Za-z0-9.]+\.(?:cs|csproj|xaml)|Items\.tsv|Reference\.tsv|mark\.png|rift\.png|ember\.ico)$/);
+include('Ember',/^(?:[A-Za-z0-9.]+\.(?:cs|csproj|xaml)|Items\.tsv|Reference\.tsv|TalentNodes\.tsv|mark\.png|rift\.png|ember\.ico)$/);
 include('Tests',/^(?:[A-Za-z0-9.]+\.(?:cs|csproj)|replay\.cjs)$/);
 include('server/cmd/ember-admin',/^[a-z_]+\.go$/);
 include('server/cmd/ember-admin/web',/^(?:admin\.(?:js|css)|index\.html|(?:mark|rift)\.png)$/);

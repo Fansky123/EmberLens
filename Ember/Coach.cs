@@ -40,7 +40,7 @@ public static class Coach
         Report? selected=null,Movement? movement=null,int article=0,string craft="")
     {
         var report=selected??new Report(data.Runs,data.Prices);
-        var c=data.Role;var prices=data.Prices;var trial=c.Last;
+        var c=data.Role;var prices=data.Prices;var trial=c.CurrentTrial;
         var routes=RouteStats.Rank(report.Maps,prices);
         var context=new
         {

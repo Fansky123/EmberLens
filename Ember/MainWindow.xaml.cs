@@ -11,7 +11,7 @@ public partial class MainWindow:Window
 {
     internal readonly Settings prefs;
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(900)};
-    readonly string[] sections=["总览","刷图统计","交易行情","装备鉴定","AI 教练","设置","我的角色","游戏百科","个人中心"];
+    readonly string[] sections=["总览","刷图统计","交易行情","装备鉴定","AI 教练","设置","我的角色","游戏百科","个人中心","加点助手"];
     readonly Archive archive=new(Settings.Home);
     readonly Tape tape=new(Settings.Home);
     readonly bool capture;
@@ -102,6 +102,7 @@ public partial class MainWindow:Window
         filter="";pricePage=0;priceScope=0;focusId=0;
         statFilter="";pastStats=false;materials.Clear();range=0;statsView=0;wikiQuery="";wikiId=0;
         StopAuto();lastDecision="";autoReply="";alertNote="";
+        focusSkill=0;growthGoal=GrowthGoal.Balanced;growthCache=null;growthKey=null;upgradeGate=new();activeUpgrade=null;
     }
     void Demo()
     {
@@ -129,11 +130,14 @@ public partial class MainWindow:Window
     {
         if(loading||sample)return;
         SyncPrices();ProcessDecisions();
+        if(activeUpgrade!=null&&!LiveTrial(activeUpgrade))UpdateOverlay();
         if(file==null){if(++scan%15==0&&tab==0)Search(false);return;}
         try
         {
             var old=data.Revision;
             int role=data.Role.Revision,login=data.LoginGeneration;
+            var priorUpgrade=data.Role.LastUpgrade;
+            bool liveRead=!file.Pending;
             int previousRuns=data.Runs.Count;
             bool running=data.Current!=null;
             var time=data.Clock;
@@ -144,9 +148,11 @@ public partial class MainWindow:Window
                 else if(login!=data.LoginGeneration)ClearContext();
                 if(replaced||login!=data.LoginGeneration||previousRuns!=data.Runs.Count||running&&data.Current==null)PersistRuns();
                 warning=LogHint;
+                if(!replaced&&login==data.LoginGeneration&&liveRead&&!file.Pending&&data.Role.LastUpgrade is {} upgrade&&upgrade!=priorUpgrade&&LiveTrial(upgrade))
+                    NotifyGear(upgrade);
                 if(replaced||data.Revision!=old||data.Current!=null&&time!=data.Clock)
                 {
-                    if(tab==0||tab==1||replaced||login!=data.LoginGeneration||role!=data.Role.Revision&&(tab is 3 or 6))Draw();
+                    if(tab==0||tab==1||replaced||login!=data.LoginGeneration||role!=data.Role.Revision&&(tab is 3 or 6 or 9)||tab==9&&report.Deaths!=data.Runs.Sum(x=>x.Deaths))Draw();
                     else {RefreshReport();if(tab==2&&data.Revision!=old)refreshPrices?.Invoke();if(tab==6&&data.Revision!=old)refreshStats?.Invoke();if(tab==4)refreshGuide?.Invoke();}
                 }
                 RefreshStatus();
@@ -215,7 +221,7 @@ public partial class MainWindow:Window
     public void Page(int index)
     {
         tab=index;Navigation.Children.Clear();
-        foreach(int i in new[]{0,6,4,3,1,2,7})
+        foreach(int i in new[]{0,6,9,4,3,1,2,7})
         {
             int t=i;var btn=Btn(sections[i],()=>Page(t),false,"",true);
             btn.Background=ColorOf(t==tab?"#3D2C28":"#161B2A");btn.Foreground=ColorOf(t==tab?Orange:Muted);
@@ -246,6 +252,7 @@ public partial class MainWindow:Window
             case 6:MyHero();break;
             case 7:Wiki();break;
             case 8:Account();break;
+            case 9:GrowthPage();break;
         }
     }
 }

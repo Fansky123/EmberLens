@@ -13,7 +13,7 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
     <AssemblyName>EmberLens</AssemblyName>
-    <Version>0.2.3</Version>
+    <Version>0.3.0</Version>
     <Product>焰镜 · 火炬助手</Product>
     <ApplicationIcon Condition="Exists('ember.ico')">ember.ico</ApplicationIcon>
   </PropertyGroup>
@@ -25,6 +25,7 @@
     <Using Include="System.Net.Http"/>
     <Resource Include="*.png"/>
     <EmbeddedResource Include="Reference.tsv" LogicalName="Reference.tsv"/>
+    <EmbeddedResource Include="TalentNodes.tsv" LogicalName="TalentNodes.tsv"/>
     <EmbeddedResource Include="Items.tsv" LogicalName="Items.tsv"/>
     <EmbeddedResource Include="../NOTICE.txt" LogicalName="NOTICE.txt"/>
   </ItemGroup>

@@ -129,6 +129,7 @@ Check(rejected,"reject plaintext remote calls");
 using var fake=new HttpClient(new TestProvider());
 string result=await Coach.Ask(Coach.Destination("http://127.0.0.1:2345/v1"),"model","",Coach.Context(data,false,"","",""),"如何换装",null,default,fake);
 Check(result=="建议示例","manual AI request and reply");
+ProgressionChecks.CheckAll(Check);
 Coverage.CheckAll(Check);
 await Presentation.Check(Check);
 Console.WriteLine($"{total} checks passed");

@@ -17,7 +17,7 @@ public static class Guidance
                 "以冰锥术清群，寒冰传送留作脱离。遇到精英先走位再施法，别在过渡装备上反复投入。":
                 "固定一项主输出，优先保证它的等级和匹配的辅助。保留一个位移和一个回复手段，过渡装备以拾取替换为主。");
         if(r.Deaths>0)
-            yield return new("先处理死亡",$"已记录 {r.Deaths} 次死亡。检查最后一张死亡地图「{r.Maps.Last(m=>m.Deaths>0).Map}」的抗性、回复和位移，再试同等投入。");
+            yield return new("先处理死亡",$"已记录 {r.Deaths} 次死亡。检查最后一张死亡地图「{r.Maps.Last(m=>m.Deaths>0).MapLabel}」的抗性、回复和位移，再试同等投入。");
         if(cold)
             yield return new("输出  ·  冰冷法术",attack!.Links.Contains(7401)?
                 "已连接散射，优先测试清群覆盖。投射物增加不等于单体等倍提升，换装先对照法术、冰冷、施法与生存变化。":

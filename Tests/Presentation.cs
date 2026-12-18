@@ -26,7 +26,45 @@ static class Presentation
                     try
                     {
                         var view=new MainWindow(true);
+                        string Hints()=>string.Join(" ",Find<TextBlock>(view.OverlayView()).Select(t=>t.Text));
+                        var hints=Hints();
+                        check(hints.Contains("建议更换")&&hints.Contains("天赋")&&hints.Contains("技能")&&view.prefs.OverlayClickThrough,"passive overlay shows upgrades and both growth suggestions");
+                        view.prefs.ShowGrowth=false;
+                        check(!Hints().Contains("可试附加冰冷伤害"),"growth lines can be hidden");
+                        view.prefs.ShowGrowth=true;view.prefs.Folded=true;
+                        check(Hints().Contains("建议更换"),"upgrade visible in compact mode");
+                        view.prefs.Folded=false;
+                        view.Page(9);
+                        check(Find<TextBlock>(view).Any(t=>t.Text=="下一点怎么投"),"talent planner opens");
+                        Click("清图");
+                        check(view.Growth().Nodes[0].Node.Id==30020200,"goal changes regenerate talent suggestions");
+                        Click("技能加点助手");
+                        check(Find<TextBlock>(view).Any(t=>t.Text=="技能升级顺序"),"switch to equipped skill planner");
+                        Click("均衡");Click("天赋助手");
                         var overlay=new MainWindow(true);
+                        string temp=System.IO.Path.GetTempFileName();
+                        try
+                        {
+                            var stream=new StreamLog(temp);
+                            using var writer=new System.IO.StreamWriter(new System.IO.FileStream(temp,System.IO.FileMode.Create,System.IO.FileAccess.Write,System.IO.FileShare.ReadWrite),new UTF8Encoding(false)){AutoFlush=true};
+                            void Stat(DateTime time,string stat)=>writer.WriteLine($"[{time:yyyy.MM.dd-HH.mm.ss:fff}] AttributeMgr:Log(BaseId=3101, GoldId=0) {stat}");
+                            string ReadOverlay()
+                            {
+                                stream.Poll();overlay.BindPreview(stream);
+                                return string.Join(" ",Find<TextBlock>(overlay.OverlayView()).Select(t=>t.Text));
+                            }
+                            var old=DateTime.UtcNow.AddMinutes(-5);
+                            Stat(old,"DPS: 100 -> 105");Stat(old,"DEF: 90 -> 91");
+                            check(!ReadOverlay().Contains("建议更换"),"do not replay old upgrades on log open");
+                            Stat(DateTime.UtcNow,"DPS: 100 -> 110");
+                            check(!ReadOverlay().Contains("建议更换"),"wait for the defense half even across reads");
+                            Stat(DateTime.UtcNow,"DEF: 90 -> 90");
+                            System.IO.File.SetLastWriteTimeUtc(temp,old);
+                            check(ReadOverlay().Contains("建议更换"),"new preview on a log held open with an old modification time");
+                            writer.WriteLine("ItemChange@ Add Id=3101_test BagNum=1 in PageId=-1 SlotId=2");
+                            check(!ReadOverlay().Contains("建议更换"),"remove overlay alert when the gear is equipped");
+                        }
+                        finally{System.IO.File.Delete(temp);}
                         var log=new StreamLog("sample.log");
                         string Text()
                         {
@@ -67,7 +105,7 @@ static class Presentation
                         await current;
                         check(view.reply=="已复核","WPF keeps a valid response when only elapsed time changes");
                         for(int i=0;i<9;i++)view.Page(i);
-                        check(view.Content!=null,"all nine WPF sections initialize on STA");
+                        check(view.Content!=null,"all ten WPF sections initialize on STA");
                         check(!Find<TextBox>(view).Any(t=>t.Text.StartsWith("http"))&&
                             !Find<Button>(view).Any(b=>b.Content?.ToString()?.Contains("本机管理后台")==true),"account page has no editable platform or local server switch");
                         void Click(string title)=>Find<Button>(view).Single(b=>b.Content?.ToString()==title).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

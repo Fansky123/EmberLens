@@ -38,9 +38,11 @@ const exe=path.join(app,"EmberLens.exe");
 const replay=call(process.execPath,["Tests/replay.cjs",exe],{silent:true}).toString();
 console.log("Replay  "+replay.split("Runs:")[0].trim().replace(/\s+/g," "));
 call(exe,["--preview",path.join(stamp,"demo")]);
-for(let page=0;page<=8;page++)for(const variant of ["page-","small-"])
+for(let page=0;page<=9;page++)for(const variant of ["page-","small-"])
     assert(fs.statSync(path.join(stamp,"demo",variant+page+".png")).size>5000);
 
+for(const screen of ["growth","growth-small","overlay","folded","editable"])
+    assert(fs.statSync(path.join(stamp,"demo",screen+".png")).size>1500);
 const docs=["LICENSE","NOTICE.txt","README.md"];
 for(const src of docs)copy(path.join(root,src),path.join(app,src));
 const files=["EmberLens.exe",...docs];

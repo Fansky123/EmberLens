@@ -58,3 +58,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Talent reference
+https://tlidb.com/cn/Talent
+https://tlidb.com/cn/Goddess_of_Knowledge
+
+The offline index in Ember/TalentNodes.tsv references publicly documented
+node identifiers, numeric limits and prerequisites. Short effect labels and
+the choice of recommended nodes are maintained by the project. A game update
+can change these values. EmberLens is an independent community project.

@@ -104,7 +104,11 @@ public static class Preview
     {
         var l=new LogReader();
         l.Role.Hero=900;l.Role.Trait=5001;l.Role.Level=42;
-        l.Role.Skills[1]=7065;l.Role.Skills[2]=7169;l.Role.Skills[3]=7074;l.Role.Skills[101]=7401;
+        l.Role.Skills[1]=7065;l.Role.Skills[2]=7169;l.Role.Skills[3]=7074;l.Role.Skills[101]=7401;l.Role.Skills[102]=7412;
+        foreach(int id in l.Role.Skills.Values)l.Role.SkillLevels[id]=12;
+        l.Role.Careers[1]=3;l.Role.Talents[30010300]=3;l.Role.Talents[30020300]=3;
+        l.Role.Talents[30020400]=2;l.Role.Talents[30030100]=3;
+        l.Role.BoardNodes.UnionWith(TalentNode.All.Values.Where(n=>n.Board==-202).Select(n=>n.Id));
         foreach(var (slot,id) in new[]{(1,3800),(3,2000),(4,3201),(9,3501),(10,4101)})
             l.Gear[slot]=new(slot,id,30+slot,0,[]);
         l.Role.Inspect(new(3101,0,406300,421650,1460,1499,DateTime.UtcNow));
