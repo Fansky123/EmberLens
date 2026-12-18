@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using static Ember.UI;
 using static Ember.Report;
@@ -145,10 +147,21 @@ public partial class MainWindow
         var run=data.Current??data.Runs.LastOrDefault();
         int pickups=report.Maps.Sum(x=>x.Pickups);
         bool priced=report.EstimatedNet!=null&&(report.Loot.Length>0||report.Costs.Length>0);
+        bool passive=ClickThrough;
+        string secondary=passive?"#E2E9F9":Muted;
         var title=Row(new Image{Source=Art("mark.png"),Width=21},T("  焰镜  ·  "+Label,12,Orange,true));
-        var contents=V(Cols([1,0,0,0],title,
-            Btn(prefs.Folded?"展开":"收起",()=>{prefs.Folded=!prefs.Folded;Save();UpdateOverlay();},false,"",true),
-            Btn("主界面",()=>Main(0),false,"",true),Btn("×",ToggleOverlay,false,"",true)));
+        Button Tool(string label,Action action)
+        {
+            var b=Btn(label,action,false,"",true);
+            b.Padding=new Thickness(6,6,6,6);
+            return b;
+        }
+        var head=passive?Cols([1,0],title,T(UnlockHint,12,secondary,true)):
+            Cols([1,0,0,0,0],title,Tool("穿透",()=>SetClickThrough(true)),Tool(prefs.Folded?"展开":"收起",ToggleFolded),
+                 Tool("主界面",()=>Main(0)),Tool("×",ToggleOverlay));
+        var contents=V(head);
+        if(overlayModeFailed)contents.Put(T("穿透切换未成功，请重新打开悬浮窗。",12,Orange).Gap(top:6));
+        Border RuleLine()=>passive?new Border{Height=1,Margin=new Thickness(0,9,0,9),Background=ColorOf("#45FFFFFF")}:Divider();
         bool recent=t!=null&&(sample||!data.Offline&&Math.Abs((data.Clock-t.At).TotalSeconds)<30&&(file==null||DateTime.UtcNow-file.LastWrite<TimeSpan.FromSeconds(35)));
         if(prefs.Folded)
             contents.Put(T(alertNote!=""?alertNote:recent?$"{book.Name(t!.Id)}   ·   {t.Decision}":
@@ -157,33 +170,44 @@ public partial class MainWindow
         else
         {
             if(run==null)
-                contents.Put(T(MapStatus,15,White,true).Gap(top:10),WrapText(MapHint,Muted).Gap(top:5));
+                contents.Put(T(MapStatus,15,White,true).Gap(top:10),WrapText(MapHint,secondary).Gap(top:5));
             else
             {
                 string rate=priced?(report.Hourly!=null?Num(report.Hourly)+" 火 / 时":"满 30 秒显示时薪"):
                     report.Missing.Length>0?"暂无报价":"等待首次拾取";
                 string value=run.Gains.Count==0&&run.Costs.Count==0?"":run.Estimate(book) is decimal net?Num(net)+" 火":"未计价";
-                contents.Put(Cols([1,0],T(priced?"已计净收益":"累计拾取",13,Muted),T(priced?Num(report.EstimatedNet)+" 火":$"{pickups} 次",20,White,true,true)).Gap(top:8),
-                    Cols([1,0],T($"{report.Maps.Length} 张    {Duration(report.Seconds)}",12,Muted),T(rate,13,priced?Mint:Muted,true)).Gap(top:4),
-                    Divider(),Cols([1,0],T((run.Closed?"上一张  ":"")+run.MapLabel,14,White,true),T(value,14,Orange,true)),
-                    Cols([1,0],T($"{(run.Partial?"部分记录":"本图用时")}    {Duration(run.Seconds)}",12,run.Partial?Orange:Muted),
-                        T($"拾取 {run.Pickups} 次",12,Muted)).Gap(top:5));
-                if(run.Partial)contents.Put(T($"从 {run.Start.ToLocalTime():HH:mm:ss} 起统计，仅含日志记录的时段",12,Muted).Gap(top:5));
+                contents.Put(Cols([1,0],T(priced?"已计净收益":"累计拾取",13,secondary),T(priced?Num(report.EstimatedNet)+" 火":$"{pickups} 次",20,White,true,true)).Gap(top:8),
+                    Cols([1,0],T($"{report.Maps.Length} 张    {Duration(report.Seconds)}",12,secondary),T(rate,13,priced?Mint:secondary,true)).Gap(top:4),
+                    RuleLine(),Cols([1,0],T((run.Closed?"上一张  ":"")+run.MapLabel,14,White,true),T(value,14,Orange,true)),
+                    Cols([1,0],T($"{(run.Partial?"部分记录":"本图用时")}    {Duration(run.Seconds)}",12,run.Partial?Orange:secondary),
+                        T($"拾取 {run.Pickups} 次",12,secondary)).Gap(top:5));
+                if(run.Partial)contents.Put(T($"从 {run.Start.ToLocalTime():HH:mm:ss} 起统计，仅含日志记录的时段",12,secondary).Gap(top:5));
                 if(data.LastMapGuide!="")contents.Put(WrapText("最近指引    "+data.LastMapGuide,Mint).Gap(top:5));
             }
-            if(report.Missing.Length>0)contents.Put(T($"{report.Missing.Length} 种未计价"+(data.Season<=0&&!sample?"    ·    重进角色可读取赛季":""),12,Muted).Gap(top:6));
-            if(alertNote!="")contents.Put(LineButton(T(alertNote,13,Orange,true),()=>{marketTab=3;Main(2);}));
+            if(report.Missing.Length>0)contents.Put(T($"{report.Missing.Length} 种未计价"+(data.Season<=0&&!sample?"    ·    重进角色可读取赛季":""),12,secondary).Gap(top:6));
+            if(alertNote!="")contents.Put(passive?T(alertNote,13,Orange,true):LineButton(T(alertNote,13,Orange,true),()=>{marketTab=3;Main(2);}));
             if(t!=null)
             {
-                contents.Put(Divider(),Cols([1,0],T((recent?"":"上次 · ")+book.Name(t.Id),14,White,true),
-                    Btn(t.Decision,()=>Main(3),false,"",true)),T(t.Summary,13,t.Offense>=0&&t.Survival>=0?Mint:Orange));
+                contents.Put(RuleLine(),Cols([1,0],T((recent?"":"上次 · ")+book.Name(t.Id),14,White,true),
+                    passive?T(t.Decision,13,secondary,true):Btn(t.Decision,()=>Main(3),false,"",true)),T(t.Summary,13,t.Offense>=0&&t.Survival>=0?Mint:Orange).Gap(top:4));
             }
             var tips=Guidance.For(data,report,prefs.Budget);
             var advice=report.Deaths>0?tips.FirstOrDefault(a=>a.Title.Contains("死亡"))??tips.First():tips.First();
             string text=autoKey==DecisionKey()&&autoReply!=""?autoReply:recent?t!.Guidance(report.Deaths):advice.Text;
             string role=data.LoginGeneration==0&&!sample&&c.Trait>0?c.Title:c.Direction(book);
-            contents.Put(Divider(),Cols([1,0],T(c.Level>0?$"Lv.{c.Level}    {role}":"开荒教练",13,Orange,true),
-                Btn("详情",()=>Main(4),false,"",true)),T(text.Length>95?text[..95]+"…":text,13,White));
+            var heading=T(c.Level>0?$"Lv.{c.Level}    {role}":"开荒教练",13,Orange,true);
+            contents.Put(RuleLine(),passive?heading:Cols([1,0],heading,Btn("详情",()=>Main(4),false,"",true)),
+                T(text.Length>95?text[..95]+"…":text,13,White).Gap(top:4));
+        }
+        if(passive)
+        {
+            // Only tint the background. Keep text fully opaque over the game.
+            var alpha=(byte)Math.Round(prefs.OverlayBackground*2.55);
+            var glass=Panel(contents,12,$"#{alpha:X2}101421");
+            glass.IsHitTestVisible=false;
+            contents.Effect=new DropShadowEffect{Color=Colors.Black,Opacity=1,BlurRadius=3,ShadowDepth=0};
+            glass.Effect=new DropShadowEffect{Color=Colors.Black,Opacity=0.95,BlurRadius=2,Direction=270,ShadowDepth=1};
+            return glass;
         }
         var wrap=Panel(contents,12,"#F1131828");
         wrap.BorderBrush=ColorOf("#755140");wrap.BorderThickness=new(1);

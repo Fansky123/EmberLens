@@ -45,6 +45,7 @@ static class Presentation
                         check(partial.Contains("上古战场")&&partial.Contains("部分记录")&&partial.Contains("累计拾取")&&partial.Contains("拾取 1 次")&&partial.Contains("地图中"),"overlay shows partial map and pickups when prices are missing");
                         overlay.prefs.Folded=true;
                         check(Text().Contains("上古战场 · 部分记录")&&Text().Contains("拾取 1 次"),"folded overlay keeps live map and pickup text");
+                        await OverlayChecks.Verify(overlay,check);
                         overlay.Quit();
                         view.prefs.Endpoint="http://127.0.0.1:3456/v1";
                         view.Page(4);
@@ -108,7 +109,7 @@ static class Presentation
         }
         var thread=new Thread(Run){IsBackground=true};
         thread.SetApartmentState(ApartmentState.STA);thread.Start();
-        return done.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        return done.Task.WaitAsync(TimeSpan.FromSeconds(28));
     }
     sealed class Provider:HttpMessageHandler
     {

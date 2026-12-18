@@ -30,6 +30,8 @@ public partial class MainWindow
                 =>commands.Items.Add(caption,null,(_,_)=>Dispatcher.InvokeAsync(()=>{if(!disposed)click();}));
             Command("打开焰镜",RestoreMain);
             var floatItem=Command("打开悬浮窗",ToggleOverlay);
+            var through=Command("启用鼠标穿透",()=>SetClickThrough(!ClickThrough));
+            var fold=Command("收起悬浮窗",ToggleFolded);
             commands.Items.Add(new Forms.ToolStripSeparator());
             Command("刷图统计",()=>OpenAt(1));
             Command("交易行情",()=>OpenAt(2));
@@ -40,6 +42,10 @@ public partial class MainWindow
             Command("退出焰镜",Quit);
             commands.Opening+=(_,_)=>{
                 floatItem.Text=overlay==null?"打开悬浮窗":"关闭悬浮窗";
+                through.Text=ClickThrough?"解除鼠标穿透":"启用鼠标穿透";
+                if(through is Forms.ToolStripMenuItem item)item.ShortcutKeyDisplayString=OverlayShortcut?.Replace(" ","")??"";
+                through.Visible=fold.Visible=overlay!=null;
+                fold.Text=prefs.Folded?"展开悬浮窗":"收起悬浮窗";
                 stop.Visible=autoGear||autoGuide||autoInFlight;
             };
             notification=new Forms.NotifyIcon{Icon=notificationIcon,ContextMenuStrip=commands,Text="焰镜 · 点击打开，右键显示菜单",Visible=true};

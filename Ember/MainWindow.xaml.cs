@@ -232,7 +232,7 @@ public partial class MainWindow:Window
     }
     void Draw()
     {
-        RefreshReport();Body.Children.Clear();refreshStats=null;refreshPrices=null;refreshGuide=null;
+        RefreshReport();Body.Children.Clear();refreshStats=null;refreshPrices=null;refreshGuide=null;refreshOverlayOptions=null;
         if(tab!=0)Body.Put(Cols([1,0],Row(T(sections[tab],23,White,true),Badge(Label,file!=null).Gap(13)),
             sample?Btn("退出示例",EndDemo):Btn(tab==2?"同步行情":"刷新",tab==2?()=>SyncPrices(true):Draw,false,"\uE72C",true)).Gap(bottom:17));
         switch(tab)
@@ -247,21 +247,5 @@ public partial class MainWindow:Window
             case 7:Wiki();break;
             case 8:Account();break;
         }
-    }
-    public void ToggleOverlay()
-    {
-        if(overlay!=null){overlay.Close();return;}
-        var work=SystemParameters.WorkArea;
-        overlay=new Window {Width=307,SizeToContent=SizeToContent.Height,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
-            ShowInTaskbar=false,Topmost=true,ShowActivated=false,Title="焰镜 · 刷图悬浮窗",Background=Brushes.Transparent,AllowsTransparency=true,
-            FontFamily=FontFamily,Resources=Resources,Left=Math.Clamp(prefs.X??work.Right-330,work.Left,Math.Max(work.Right-307,work.Left)),Top=Math.Clamp(prefs.Y??work.Top+110,work.Top,Math.Max(work.Top,work.Bottom-210))};
-        overlay.Closed+=(_,_)=>{prefs.X=overlay.Left;prefs.Y=overlay.Top;overlay=null;if(!disposed)prefs.RememberOverlay=false;Save();};
-        overlay.MouseLeftButtonDown+=(_,e)=>{if(e.LeftButton==MouseButtonState.Pressed&&overlay!=null)overlay.DragMove();};
-        prefs.RememberOverlay=true;Save();UpdateOverlay();overlay.Show();
-    }
-    void UpdateOverlay()
-    {
-        if(overlay==null)return;
-        overlay.Content=OverlayView();
     }
 }

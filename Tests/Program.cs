@@ -2,6 +2,7 @@ using Ember;
 using System.Text;
 using System.Net;
 using System.Text.Json;
+if(args is ["--overlay-target"]){OverlayChecks.RunTarget();return;}
 if(args is ["--wallet",var url,var tier]){await Coverage.Wallet(url,tier);return;}
 if(args is ["--shared-wallet",var sharedUrl,var sharedTier]){await Coverage.Wallet(sharedUrl,sharedTier,true);return;}
 int total=0;

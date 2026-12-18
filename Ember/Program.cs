@@ -96,6 +96,11 @@ public partial class MainWindow
             prefs.Folded=true;var folded=OverlayView();folded.Resources=Resources;
             folded.Measure(new Size(307,double.PositiveInfinity));SaveFrame("folded",307,(int)Math.Ceiling(folded.DesiredSize.Height),folded);
             prefs.Folded=false;
+            prefs.OverlayClickThrough=false;
+            var editable=OverlayView();editable.Resources=Resources;
+            editable.Measure(new Size(307,double.PositiveInfinity));
+            SaveFrame("editable",307,(int)Math.Ceiling(editable.DesiredSize.Height),editable);
+            prefs.OverlayClickThrough=true;
         }
         if(input!=null)
         {

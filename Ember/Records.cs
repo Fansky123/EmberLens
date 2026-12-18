@@ -128,6 +128,9 @@ public class Settings
     public decimal? Budget {get;set;}
     public bool Folded {get;set;}
     public bool RememberOverlay {get;set;}
+    public bool OverlayClickThrough {get;set;}=true;
+    int overlayBackground;
+    public int OverlayBackground {get=>overlayBackground;set=>overlayBackground=Math.Clamp(value,0,100);}
     public bool MinimizeToTray {get;set;}=true;
     public bool CloseToTray {get;set;}
     public bool PriceBubble {get;set;}=true;

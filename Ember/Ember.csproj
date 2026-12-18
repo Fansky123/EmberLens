@@ -13,7 +13,7 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
     <AssemblyName>EmberLens</AssemblyName>
-    <Version>0.2.2</Version>
+    <Version>0.2.3</Version>
     <Product>焰镜 · 火炬助手</Product>
     <ApplicationIcon Condition="Exists('ember.ico')">ember.ico</ApplicationIcon>
   </PropertyGroup>
