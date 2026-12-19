@@ -24,6 +24,7 @@ vault.key
 service/
 site/ember/downloads/
 node_modules/
+__pycache__/
 source/
 **/*.private
 **/options.json

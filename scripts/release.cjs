@@ -6,7 +6,8 @@ const { spawnSync } = require("node:child_process");
 const assert = require("node:assert/strict");
 
 const root = path.resolve(__dirname, "..");
-const dotnet = process.env.DOTNET_EXE || process.argv[2] || "dotnet";
+const options=process.argv.slice(2);
+const dotnet = process.env.DOTNET_EXE || options.find(x=>!x.startsWith("--")) || "dotnet";
 const version = fs.readFileSync(path.join(root,"Ember/Ember.csproj"), "utf8").match(/<Version>([\d.]+)<\/Version>/)[1];
 fs.mkdirSync(path.join(root,"work"),{recursive:true});
 const stamp = fs.mkdtempSync(path.join(root,"work","release-"+version+"-"));
@@ -52,3 +53,4 @@ const sums=Object.fromEntries(files.map(it=>[it,hash(path.join(app,it))]));
 sums[path.basename(archive)]=hash(archive);
 fs.writeFileSync(path.join(stamp,"SHA256SUMS.txt"),Object.entries(sums).map(([name,checksum])=>checksum+"  "+name).join("\n")+"\n");
 console.log("Verified "+archive);
+if(!options.includes("--portable-only"))require("./installer.cjs")(stamp);

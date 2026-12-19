@@ -7,7 +7,12 @@
 1. 安装 Windows x64 的 .NET 10 SDK、Go 1.24 或更新版本、Node.js 和 Windows tar。
 2. 在源码根目录运行 `go -C server run ./cmd/ember-admin`，在 [本机管理页](http://127.0.0.1:17863/admin/) 配置独立服务。首次登录与数据保管见 [后端说明](../server/README.md)。
 3. 修改 [Membership.cs](../Ember/Membership.cs) 里的 `Platform`。开发环境可写 `http://127.0.0.1:17863`，生产环境填写你自己的 HTTPS 基地址。不要附加 `/api`。不要把商户密钥、管理员密码或公用模型密钥放进客户端。
-4. 执行 `node scripts/release.cjs`。如果 .NET 不在 PATH 中，可用 `node scripts/release.cjs "你的 dotnet.exe 路径"`。脚本会构建桌面程序，运行测试，在 work 下生成独立的免安装包、校验文件和演练截图。
+4. 若需同时生成安装版，安装 NSIS 3 并将 `makensis.exe` 放入 PATH，或用环境变量 `MAKENSIS` 指定文件路径。执行 `node scripts/release.cjs`。如果 .NET 不在 PATH 中，可用 `node scripts/release.cjs "你的 dotnet.exe 路径"`。脚本构建客户端并运行测试，在 work 的独立目录下输出 EXE 安装包、ZIP 免安装包、校验文件和演示截图。
+5. 不安装 NSIS 时可用 `node scripts/release.cjs --portable-only`。以后执行 `node scripts/installer.cjs work/实际构建目录` 可补打安装版。此命令先比对 ZIP、四个分发文件和原校验表，使用同一份程序打包，保留 ZIP 的原始校验值。
+
+### 验证安装包
+
+在没有安装过焰镜且没有同名快捷方式的独立 Windows 测试账号下，安装 Python 3.10 或更新版本，执行 `python Tests/installer.py work/实际构建目录`。测试会真实安装到临时目录，写入当前用户的应用列表和快捷方式，检查重装、锁定文件保护、启动预览和卸载。测试会拒绝覆盖已有安装。安装程序使用 NSIS 静默参数 `/S`，可选 `/DESKTOP` 创建桌面快捷方式。如需指定安装路径，`/D=完整路径` 必须作为最后一个参数。
 5. 解压 ZIP，使用新环境中的账号登录。切换后台后请重新登录。原有服务的账号、余额与登录凭证不会迁移到你的服务。
 
 ## 接口约定

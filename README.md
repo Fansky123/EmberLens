@@ -2,11 +2,15 @@
 
 《火炬之光：无限》的开源 Windows 助手。自动采集行情、统计每张地图的净收益和时薪，提供换装提醒、天赋路线和技能升级顺序。可以离线使用本地教练，也可以接入自己的 AI 模型。
 
-[下载 Windows x64 免安装版](https://github.com/Fansky123/EmberLens/releases/download/v0.3.0/EmberLens-0.3.0-win-x64.zip) · [版本和校验值](https://github.com/Fansky123/EmberLens/releases/latest) · [焰镜官网](https://tavern.fanapi.cc/ember/) · [自建服务](docs/source.md)
+[下载安装版 EXE](https://github.com/Fansky123/EmberLens/releases/download/v0.3.0/EmberLens-0.3.0-Setup-x64.exe) · [下载免安装版 ZIP](https://github.com/Fansky123/EmberLens/releases/download/v0.3.0/EmberLens-0.3.0-win-x64.zip) · [SHA-256 校验](https://tavern.fanapi.cc/ember/downloads/SHA256SUMS.txt) · [焰镜官网](https://tavern.fanapi.cc/ember/) · [自建服务](docs/source.md)
 
 ![焰镜总览，示例数据展示每张地图的净收益、掉落构成及刷图建议](docs/demo/overview.png)
 
-下载 v0.3.0，解压后双击 **EmberLens.exe**。免安装包内含 .NET 10 运行时，应用未签名。焰镜只读本机游戏日志，不读取进程内存、不抓包、不控制战斗或交易。
+两个版本均支持 Windows 10 / 11 x64，内含 .NET 10 运行时，暂未签名。焰镜只读本机游戏日志，不读取进程内存、不抓包、不控制战斗或交易。
+
+- **安装版**　运行 `EmberLens-0.3.0-Setup-x64.exe`，按中文向导安装。默认为当前用户安装到 `%LOCALAPPDATA%\Programs\EmberLens`，可选其他空目录。开始菜单会创建「焰镜」入口，桌面快捷方式可选。
+- **免安装版**　完整解压 ZIP 后运行 `EmberLens.exe`。
+- **升级和卸载**　先右键系统托盘图标，选择「退出焰镜」。安装版可在原目录覆盖更新。从免安装版切换时，请选新的空目录。两个版本沿用当前用户的设置和历史数据。通过 Windows 设置中的应用列表卸载「焰镜」，会保留 `%LOCALAPPDATA%\EmberLens` 下的个人数据。
 
 ## 首次使用
 
@@ -84,7 +88,7 @@
 
 ## 从源码验证
 
-在 Windows x64 上安装 Git、.NET 10 SDK、Go 1.24 或更高版本、Node.js，并确认系统提供 `tar.exe`。
+在 Windows x64 上安装 Git、.NET 10 SDK、Go 1.24 或更高版本、Node.js 和 NSIS 3，确认系统提供 `tar.exe` 和 `makensis.exe`。
 
 ```sh
 git clone https://github.com/Fansky123/EmberLens.git
@@ -92,7 +96,7 @@ cd EmberLens
 node scripts/release.cjs
 ```
 
-可通过 `DOTNET_EXE` 指定 dotnet.exe。构建脚本会运行客户端、服务端、钱包联调、模拟回放和托盘检查，在 `work/release-*` 下生成免安装包、校验文件和演示截图。测试无需启动游戏或使用付费模型。
+可通过 `DOTNET_EXE` 和 `MAKENSIS` 指定两个工具的完整路径。脚本会运行客户端、服务端、钱包联调、模拟回放和托盘检查，在 `work/release-*` 下生成安装版、免安装版、校验文件和演示截图。测试无需启动游戏或使用付费模型。只需要 ZIP 时可运行 `node scripts/release.cjs --portable-only`，无需 NSIS。
 
 - [桌面客户端](Ember/) 使用 C# 和 WPF。[测试与模拟回放](Tests/) 随源码提供。
 - [独立账号服务](server/README.md) 使用 Go。需要接入自己的服务时，按[自建指南](docs/source.md)修改 [Platform](Ember/Membership.cs) 后重新编译。仅使用自备 API 时无需修改代码。
