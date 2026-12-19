@@ -26,13 +26,13 @@ public partial class MainWindow:Window
         data.Logging==false?"日志已关":data.InTown?"城镇中":data.Current!=null?"地图中":"跟踪日志";
     string MapStatus=>loading?"正在读取日志":file==null?"尚未连接游戏日志":data.Offline?"上次游戏已结束":
         data.Logging==false?"游戏详细日志已关闭":data.InTown?"已回城，下一张图自动计时":"尚未识别当前地图";
-    string MapHint=>loading?"读取完成后自动更新。":file==null?"开启游戏日志后，选择游戏目录或 UE_game.log。":
-        data.Offline?"再次进入角色后自动更新。":data.Logging==false?"在游戏设置里开启本地日志。":
+    string MapHint=>loading?"读取完成后自动更新。":file==null?"先选择角色进入游戏，再开启本地日志。焰镜会自动查找 UE_game.log。":
+        data.Offline?"再次进入角色后自动更新。":data.Logging==false?"选择角色进入游戏后，在设置里开启本地日志。":
         data.InTown?"进入战斗地图后，自动记录用时和拾取。":"打开再关闭背包可刷新场景，切换地图时自动开始计时。";
     Button pin=null!;
     Window? overlay;
     Action? refreshStats;
-    string LogHint=>data.Offline?"":data.Logging==false?"游戏详细日志已关闭，请在游戏设置中开启本地日志。":
+    string LogHint=>data.Offline?"":data.Logging==false?"请先选择角色进入游戏，再在设置中开启本地日志。":
         data.Records==0?"已连接，按 B 打开背包 → 信息 → 伤害、生存、其他。":"";
 
     public MainWindow(bool captureMode=false)
@@ -102,7 +102,7 @@ public partial class MainWindow:Window
         filter="";pricePage=0;priceScope=0;focusId=0;
         statFilter="";pastStats=false;materials.Clear();range=0;statsView=0;wikiQuery="";wikiId=0;
         StopAuto();lastDecision="";autoReply="";alertNote="";
-        focusSkill=0;growthGoal=GrowthGoal.Balanced;growthCache=null;growthKey=null;upgradeGate=new();activeUpgrade=null;
+        focusSkill=0;growthGoal=GrowthGoal.Balanced;growthCache=null;growthKey=null;upgradeGate=new();newestSwap=null;swapPages=0;
     }
     void Demo()
     {
@@ -128,16 +128,16 @@ public partial class MainWindow:Window
     }
     void Tick()
     {
+        CycleSwaps();
         if(loading||sample)return;
-        SyncPrices();ProcessDecisions();
-        if(activeUpgrade!=null&&!LiveTrial(activeUpgrade))UpdateOverlay();
+        SyncPrices();
         if(file==null){if(++scan%15==0&&tab==0)Search(false);return;}
         try
         {
             var old=data.Revision;
             int role=data.Role.Revision,login=data.LoginGeneration;
             var priorUpgrade=data.Role.LastUpgrade;
-            bool liveRead=!file.Pending;
+            bool hadBacklog=file.Pending;
             int previousRuns=data.Runs.Count;
             bool running=data.Current!=null;
             var time=data.Clock;
@@ -148,15 +148,16 @@ public partial class MainWindow:Window
                 else if(login!=data.LoginGeneration)ClearContext();
                 if(replaced||login!=data.LoginGeneration||previousRuns!=data.Runs.Count||running&&data.Current==null)PersistRuns();
                 warning=LogHint;
-                if(!replaced&&login==data.LoginGeneration&&liveRead&&!file.Pending&&data.Role.LastUpgrade is {} upgrade&&upgrade!=priorUpgrade&&LiveTrial(upgrade))
+                if(!replaced&&login==data.LoginGeneration&&!hadBacklog&&!file.Pending&&data.Role.LastUpgrade is {} upgrade&&upgrade!=priorUpgrade&&LiveTrial(upgrade))
                     NotifyGear(upgrade);
-                if(replaced||data.Revision!=old||data.Current!=null&&time!=data.Clock)
+                if(replaced||hadBacklog!=file.Pending||data.Revision!=old||data.Current!=null&&time!=data.Clock)
                 {
                     if(tab==0||tab==1||replaced||login!=data.LoginGeneration||role!=data.Role.Revision&&(tab is 3 or 6 or 9)||tab==9&&report.Deaths!=data.Runs.Sum(x=>x.Deaths))Draw();
                     else {RefreshReport();if(tab==2&&data.Revision!=old)refreshPrices?.Invoke();if(tab==6&&data.Revision!=old)refreshStats?.Invoke();if(tab==4)refreshGuide?.Invoke();}
                 }
                 RefreshStatus();
             }
+            ProcessDecisions();
         }
         catch(Exception e)when(e is IOException or UnauthorizedAccessException or System.Text.RegularExpressions.RegexMatchTimeoutException)
         {warning="日志暂不可读，正在等待游戏恢复写入";RefreshStatus();}

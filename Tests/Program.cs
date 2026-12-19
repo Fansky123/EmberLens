@@ -3,6 +3,18 @@ using System.Text;
 using System.Net;
 using System.Text.Json;
 if(args is ["--overlay-target"]){OverlayChecks.RunTarget();return;}
+if(args is ["--preview-log",var source,var destination])
+{
+    var input=new StreamLog(source);
+    do{input.Poll();}while(input.Pending);
+    var render=new Thread(()=>{
+        var app=new System.Windows.Application();
+        Directory.CreateDirectory(destination);
+        new MainWindow(true).RenderPreview(destination,input);
+        app.Shutdown();
+    });
+    render.SetApartmentState(ApartmentState.STA);render.Start();render.Join();return;
+}
 if(args is ["--wallet",var url,var tier]){await Coverage.Wallet(url,tier);return;}
 if(args is ["--shared-wallet",var sharedUrl,var sharedTier]){await Coverage.Wallet(sharedUrl,sharedTier,true);return;}
 int total=0;
@@ -130,6 +142,7 @@ using var fake=new HttpClient(new TestProvider());
 string result=await Coach.Ask(Coach.Destination("http://127.0.0.1:2345/v1"),"model","",Coach.Context(data,false,"","",""),"如何换装",null,default,fake);
 Check(result=="建议示例","manual AI request and reply");
 ProgressionChecks.CheckAll(Check);
+LiveChecks.CheckAll(Check);
 Coverage.CheckAll(Check);
 await Presentation.Check(Check);
 Console.WriteLine($"{total} checks passed");

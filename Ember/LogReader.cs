@@ -12,6 +12,12 @@ public sealed class LogReader
     public StatPanel? PreviousStats {get;private set;}
     public Character Role {get;private set;}=new();
     public int LoginGeneration {get;private set;}
+    // In-memory identity only. Never included in reports, model context or exports.
+    internal ulong Selected {get;private set;}
+    internal ulong SnapshotOwner {get;private set;}
+    internal bool HasSnapshot {get;private set;}
+    internal void RestoreBuild(LogReader prior){Role.ImportBuild(prior.Role,prior.Clock);Revision++;}
+    static readonly Regex Selection=Pattern(@"PlayerIdTrace@SelectRoleNetMgr:_UserLoginStep\d+\s+buildLoginParm\s+playerId=(\d{1,20})\b");
     public bool Offline {get;private set;}
     public bool InTown {get;private set;}
     public string LastMapGuide {get;private set;}="";
@@ -41,7 +47,7 @@ public sealed class LogReader
     GearReader? gear;
     static Regex Pattern(string pattern)=>new(pattern, RegexOptions.Compiled|RegexOptions.CultureInvariant,TimeSpan.FromMilliseconds(200));
     static readonly Regex Proto=Pattern(@"ItemChange@\s+ProtoName=(\w+)\s+(start|end)");
-    static readonly Regex Slot=Pattern(@"ItemChange@\s+(Update|Add|Delete) Id=(\d+)(?:_[\w-]+)?(?: BagNum=(\d+))?\s+in PageId=(-?\d+)\s+SlotId=(\d+)");
+    static readonly Regex Slot=Pattern(@"ItemChange@\s+(Update|Add|Delete) Id=(\d+)(?:_(?<instance>[\w-]{1,128}))?(?: BagNum=(\d+))?\s+in PageId=(-?\d+)\s+SlotId=(\d+)");
     static readonly Regex Bag=Pattern(@"BagMgr@:\s*(InitBagData|Modfy BagItem|Modify BagItem|RemoveBagItem|AddEquipItem|RemoveEquipItem) PageId\s*=\s*(-?\d+) SlotId\s*=\s*(\d+)(?: ConfigBaseId\s*=\s*(\d+) Num\s*=\s*(\d+))?");
     static readonly Regex Reset=Pattern(@"ItemChange@\s+Reset PageId=(-?\d+)");
     static readonly Regex Join=Pattern(@"\+(areaId|mapId|maptype|checkType)\s+\[([\w.-]{1,100})\]");
@@ -54,7 +60,7 @@ public sealed class LogReader
     public static int Number(string s)=>int.TryParse(s,out int i)?i:0;
     public static bool Money(string raw,out decimal amount)=>decimal.TryParse(raw,NumberStyles.Float,CultureInfo.InvariantCulture,out amount)&&amount>=0&&amount<=100000000;
     public static void Add(Dictionary<int,long> bag,int id,long count)=>bag[id]=bag.GetValueOrDefault(id)+count;
-    void Change(int page,int slot,int id,int num,bool init,bool addition)
+    void Change(int page,int slot,int id,int num,bool init,bool addition,string instance="",bool direct=false)
     {
         if(page is -1 or -6)
         {
@@ -67,6 +73,7 @@ public sealed class LogReader
                 }
                 else if(id>0)
                 {
+                    Role.Swaps.Equip(id,instance);
                     if(Gear.GetValueOrDefault(slot)?.Base==id&&init)return;
                     Prices.EquipmentIds.Add(id);
                     Gear[slot]=snapshotGear.Remove(slot,out var detail)&&detail.Base==id?detail:new(slot,id,0,0,[]);
@@ -76,10 +83,11 @@ public sealed class LogReader
             {
                 if(num<=0)
                 {
-                    if(id>0&&Role.Skills.GetValueOrDefault(slot)!=id)return;
-                    if(!Role.Skills.Remove(slot))return;
+                    int previous=Role.Skills.GetValueOrDefault(slot,Role.EarlierSlots.GetValueOrDefault(slot));
+                    if(id>0&&previous!=0&&previous!=id)return;
+                    Role.ChangeSlot(slot,0);
                 }
-                else if(id>0){if(Role.Skills.GetValueOrDefault(slot)==id)return;Role.Skills[slot]=id;}
+                else if(id>0){if(Role.Skills.GetValueOrDefault(slot)==id)return;Role.ChangeSlot(slot,id);}
             }
             Role.Changed();Records++;Revision++;return;
         }
@@ -88,6 +96,16 @@ public sealed class LogReader
         if(page==100&&id>0)Prices.EquipmentIds.Add(id);
         var key=(page,slot);
         bool found=slots.TryGetValue(key,out var old);
+        if(page==100)
+        {
+            if(num==0&&(!Role.Swaps.AcceptRemoval(slot,id,instance)||id>0&&old.id!=id))return;
+            int before=Role.Swaps.Revision;
+            Role.Swaps.BagChange(slot,id,num,init,addition&&direct,instance,Clock);
+            if(before!=Role.Swaps.Revision||found&&(num==0||id!=old.id))
+            {
+                Role.BagRevised(old.id);Revision++;
+            }
+        }
         if(num==0)
         {
             if(id>0&&old.id!=id)return;
@@ -151,7 +169,7 @@ public sealed class LogReader
         if(!initial){End();prevArea="";level="";session=Clock;InTown=false;}
         typedMap=false;joining=false;proto="";Offline=false;LoginGeneration++;
         if(Stats.Count>0)PreviousStats=Stats;
-        Stats=new();Role=new();snapshotGear.Clear();
+        Stats=new();Role=new();snapshotGear.Clear();SnapshotOwner=0;HasSnapshot=false;
         slots.Clear();Gear.Clear();nextCost.Clear();exchange.Clear();
         gear=new();Revision++;
     }
@@ -162,13 +180,21 @@ public sealed class LogReader
         if(s[0]=='['&&s.Length>=25&&s[24]==']'&&
            DateTime.TryParseExact(s.AsSpan(1,23),"yyyy.MM.dd-HH.mm.ss:fff",CultureInfo.InvariantCulture,DateTimeStyles.None,out var time))
         {
-            if(Clock!=default&&(Clock-time>TimeSpan.FromMinutes(1)||time-Clock>TimeSpan.FromHours(2))){Role.InvalidateTrial();End();session=default;prevArea=level=proto="";}
+            if(Clock!=default&&(Clock-time>TimeSpan.FromMinutes(1)||time-Clock>TimeSpan.FromHours(2))){Role.EndSession();End();session=default;prevArea=level=proto="";Revision++;}
             Clock=DateTime.SpecifyKind(time,DateTimeKind.Utc);
 
             if(Current is {} r&&time>r.Last)r.Last=time;
         }
         if(s.Contains("::RequestExit(")||s.Contains("exit requested",StringComparison.OrdinalIgnoreCase)||s.StartsWith("Log file closed")||s.Contains("NetGame LogoutDone"))
-        {Role.InvalidateTrial();End();session=default;Offline=true;InTown=false;prevArea=level=proto="";typedMap=joining=false;gear=null;Revision++;return;}
+        {Role.EndSession();End();session=default;Offline=true;InTown=false;prevArea=level=proto="";typedMap=joining=false;gear=null;Revision++;return;}
+        if(s.Contains("PlayerIdTrace@SelectRoleNetMgr:")&&Selection.Match(s) is {Success:true} selection&&ulong.TryParse(selection.Groups[1].Value,out var owner))
+        {
+            if(Selected!=0&&owner!=Selected||SnapshotOwner!=0&&owner!=SnapshotOwner)
+            {
+                NewLogin();gear=null;PreviousStats=null;
+            }
+            Selected=owner;Revision++;return;
+        }
         // On CN clients the startup logger closes before the gameplay logger starts
         // writing to the same file. A later switch supersedes that close marker.
         if(s.Contains("Log@ SetAllLogsOn! USE_GAME_LOG = true"))
@@ -178,12 +204,12 @@ public sealed class LogReader
         if(s.Contains("Log@ SetAllLogsOff! USE_GAME_LOG = false"))
         {
             if(Current is {} interrupted){interrupted.Partial=true;End();}
-            Role.InvalidateTrial();Logging=false;Offline=false;InTown=false;typedMap=joining=false;gear=null;
+            Role.EndSession();Logging=false;Offline=false;InTown=false;typedMap=joining=false;gear=null;
             session=default;prevArea=level=proto="";nextCost.Clear();slots.Clear();exchange.Clear();
             Revision++;return;
         }
         if(s.Contains("----GetPlayerData----")&&s.Contains("RecvMessage")){NewLogin();return;}
-        if(LoginGeneration==0&&Role.Trait==0&&s.TrimEnd().EndsWith("Loading@ PreLoadHeroId = 5001",StringComparison.Ordinal))
+        if(!HasSnapshot&&Role.Trait==0&&s.TrimEnd().EndsWith("Loading@ PreLoadHeroId = 5001",StringComparison.Ordinal))
         {
             // The CN loading screen uses the purchase/trait ID, not the base HeroId.
             Role.Trait=5001;Role.Changed();Revision++;return;
@@ -193,6 +219,11 @@ public sealed class LogReader
             if(s.Contains("RecvMessage End")||++gear.Lines>160000)
             {
                 Gear=gear.Finish();Role=gear.Role;
+                if(gear.Lines<=160000&&s.Contains("RecvMessage End"))
+                {
+                    SnapshotOwner=gear.Owner;HasSnapshot=true;
+                    if(SnapshotOwner!=0)Selected=SnapshotOwner;
+                }
                 foreach(var piece in Gear.Values)Prices.EquipmentIds.Add(piece.Base);
                 foreach(var st in gear.Stock)Change(st.Page,st.Slot,st.Id,(int)st.Quantity,true,false);
                 if(gear.Season!=0&&Season!=gear.Season)
@@ -205,7 +236,8 @@ public sealed class LogReader
             if(!s.Contains("ItemChange@")&&!s.Contains("JoinFightSuccess")){gear.Feed(s);return;}
             gear=null;
         }
-        if(Role.Feed(s,Clock)){Records++;Revision++;if(Role.Last!=null)Prices.EquipmentIds.Add(Role.Last.Id);}
+        if((!s.Contains("HomePointItem@")&&!s.Contains("MsgMgr@:Show")&&!s.Contains("AttributeMgr:")||!Offline&&Logging!=false)&&Role.Feed(s,Clock))
+        {Records++;Revision++;if(Role.Last!=null)Prices.EquipmentIds.Add(Role.Last.Id);}
         if(exchange.Feed(s,Clock,Prices)){Records++;Revision++;}
         if(Current!=null&&s.Contains("TaskMiniMapMgr:")&&TaskTitle.Match(s) is {Success:true} guide)
         {
@@ -274,7 +306,8 @@ public sealed class LogReader
             {
                 int page=Number(reset.Groups[1].Value);
                 if(page==-1){snapshotGear=Gear;Gear=[];Role.Changed();}
-                if(page==-6){Role.Skills.Clear();Role.Changed();}
+                if(page==-6){Role.ResetSlots();Role.Changed();}
+                if(page==100){Role.Swaps.Clear();Role.InvalidateTrial();Role.BagRevised(0);}
                 Revision++;
                 foreach(var k in slots.Keys.Where(k=>k.page==page).ToList())slots.Remove(k);
                 proto="";return;
@@ -282,7 +315,7 @@ public sealed class LogReader
             if(Slot.Match(s) is {Success:true} m)
             {
                 var v=m.Groups;
-                Change(Number(v[4].Value),Number(v[5].Value),Number(v[2].Value),v[1].Value=="Delete"?0:v[3].Success?Number(v[3].Value):1,false,v[1].Value=="Add");
+                Change(Number(v[4].Value),Number(v[5].Value),Number(v[2].Value),v[1].Value=="Delete"?0:v[3].Success?Number(v[3].Value):1,false,v[1].Value=="Add",v["instance"].Value,true);
             }
         }
         else if(s.Contains("BagMgr@:")&&Bag.Match(s) is {Success:true} b)

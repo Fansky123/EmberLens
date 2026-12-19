@@ -39,7 +39,7 @@ public partial class MainWindow
             Command("交易行情",()=>OpenAt(2));
             Command("个人中心",()=>OpenAt(8));
             Command("设置",()=>OpenAt(5));
-            var stop=Command("停止自动分析",()=>{StopAuto();if(tab==4)Draw();});
+            var stop=Command("关闭实时教练",()=>SetLiveCoach(!prefs.LiveCoach));
             commands.Items.Add(new Forms.ToolStripSeparator());
             Command("退出焰镜",Quit);
             commands.Opening+=(_,_)=>{
@@ -48,7 +48,7 @@ public partial class MainWindow
                 if(through is Forms.ToolStripMenuItem item)item.ShortcutKeyDisplayString=OverlayShortcut?.Replace(" ","")??"";
                 through.Visible=fold.Visible=overlay!=null;
                 fold.Text=prefs.Folded?"展开悬浮窗":"收起悬浮窗";
-                stop.Visible=autoGear||autoGuide||autoInFlight;
+                stop.Text=prefs.LiveCoach?"关闭实时教练":"开启实时教练";
             };
             notification=new Forms.NotifyIcon{Icon=notificationIcon,ContextMenuStrip=commands,Text="焰镜 · 点击打开，右键显示菜单",Visible=true};
             notification.MouseClick+=(_,e)=>{if(e.Button==Forms.MouseButtons.Left)Dispatcher.InvokeAsync(RestoreMain);};

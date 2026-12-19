@@ -98,10 +98,10 @@ public partial class MainWindow
                 StopAuto();useWallet=false;AccountAction(()=>member.SelectModel(tier),"模型已更新，请确认费率后启用平台。");
             },p.User.Choice==tier)),T(rate?.Line??"等待费率",13,Muted).Gap(top:4,bottom:10));
         }
-        models.Put(WrapText("以上为元 / 百万 Token。平台按上游实际返回用量结算，缓存输入单列。自动建议须在教练页单独开启。"),
+        models.Put(WrapText("以上为元 / 百万 Token。平台按实际用量结算，缓存输入单列。实时教练默认免费在本地运行，使用平台自动分析需确认计费。"),
             Btn(useWallet?"切换到自备 API":"启用平台模型",()=>{
                 if(!useWallet&&!member.Available){Tell("请检查平台模型状态和可用余额。");return;}
-                StopAuto();useWallet=!useWallet;Draw();
+                StopAuto();useWallet=!useWallet;OfferOnlineCoach();Draw();
             },true).Gap(top:13));
         var topup=V(Title("钱包充值"),Divider());
         if(p.Pay&&(p.Alipay||p.Wxpay))

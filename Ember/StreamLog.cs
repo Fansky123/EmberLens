@@ -13,6 +13,7 @@ public sealed class StreamLog(string file)
     DateTime creation;
     readonly MemoryStream partial=new();
     bool oversized;
+    ulong recoveryAttempt;
     public bool Poll(int budget=1<<20)
     {
         using var f=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete,65536,FileOptions.SequentialScan);
@@ -30,7 +31,7 @@ public sealed class StreamLog(string file)
         if(reset)
         {
             Offset=0;partial.SetLength(0);oversized=false;Resets++;
-            Data=new();
+            Data=new();recoveryAttempt=0;
         }
         creation=born;LastWrite=stamp;
         long until=Math.Min(limit,Offset+budget);
@@ -64,6 +65,11 @@ public sealed class StreamLog(string file)
         }
         int size=(int)Math.Min(128,Offset);
         signature=new byte[size];f.Position=Offset-size;f.ReadExactly(signature);
+        if(!Pending&&Data.Selected!=0&&Data.Selected!=recoveryAttempt&&Data.Logging==true&&!Data.Offline)
+        {
+            recoveryAttempt=Data.Selected;
+            BuildRecovery.TryRead(file,Data);
+        }
         return true;
     }
 
@@ -111,7 +117,14 @@ public static class Preview
         l.Role.BoardNodes.UnionWith(TalentNode.All.Values.Where(n=>n.Board==-202).Select(n=>n.Id));
         foreach(var (slot,id) in new[]{(1,3800),(3,2000),(4,3201),(9,3501),(10,4101)})
             l.Gear[slot]=new(slot,id,30+slot,0,[]);
-        l.Role.Inspect(new(3101,0,406300,421650,1460,1499,DateTime.UtcNow));
+        var at=DateTime.UtcNow;
+        l.Role.Points.Feed("HomePointItem@ UpdateAddPanel PlayerData:GetTalentPoint() ~= 0",at);
+        l.Role.Points.Feed("HomePointItem@ UpdateAddPanel SkillSlotList == 2",at);
+        l.Role.Points.Feed("HomePointItem@ UpdateAddPanel SkillSlotList == 0",at);
+        l.Role.Swaps.BagChange(7,3501,1,false,true,"demo-a",at);
+        l.Role.Inspect(new(3501,0,406300,406300,1460,1520,at));
+        l.Role.Swaps.BagChange(12,3101,1,false,true,"demo-b",at);
+        l.Role.Inspect(new(3101,0,406300,421650,1460,1499,at));
         l.Prices.Demo=true;
         foreach(var (id,price) in new (int,decimal)[]{(6007,.18m),(8310,1.6m),(410102,.75m),(400015,1.5m),(10250,1m)})
             l.Prices.Observe(id,new(price,4,DateTime.UtcNow,"示例报价"));

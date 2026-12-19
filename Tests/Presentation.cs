@@ -29,10 +29,21 @@ static class Presentation
                         string Hints()=>string.Join(" ",Find<TextBlock>(view.OverlayView()).Select(t=>t.Text));
                         var hints=Hints();
                         check(hints.Contains("建议更换")&&hints.Contains("天赋")&&hints.Contains("技能")&&view.prefs.OverlayClickThrough,"passive overlay shows upgrades and both growth suggestions");
+                        check(hints.Contains("建议更换 2 件")&&hints.Contains("斥候紧身衣")&&hints.Contains("抄写员护手")&&hints.Contains("2 个技能可升级"),
+                            "more than one item and both kinds of upgrade notice remain in the overlay");
+                        view.Page(4);
+                        var liveSwitch=Find<System.Windows.Controls.Primitives.ToggleButton>(view).Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="实时教练");
+                        check(liveSwitch.IsChecked==true&&!Find<Button>(view).Any(b=>b.Content?.ToString() is "开启自动教练" or "开启自动鉴定"),"one enabled real-time switch replaces the two buttons");
+                        liveSwitch.IsChecked=false;liveSwitch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        check(!view.prefs.LiveCoach&&!Hints().Contains("投天赋")&&Hints().Contains("建议更换 2 件"),"disabling coach preserves gear reminders");
+                        liveSwitch=Find<System.Windows.Controls.Primitives.ToggleButton>(view).Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="实时教练");
+                        liveSwitch.IsChecked=true;liveSwitch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        check(view.prefs.LiveCoach&&Hints().Contains("投天赋"),"re-enable local coaching without a provider");
                         view.prefs.ShowGrowth=false;
                         check(!Hints().Contains("可试附加冰冷伤害"),"growth lines can be hidden");
                         view.prefs.ShowGrowth=true;view.prefs.Folded=true;
                         check(Hints().Contains("建议更换"),"upgrade visible in compact mode");
+                        check(Hints().Contains("2 个技能可升级")&&Hints().Contains("斥候紧身衣")&&Hints().Contains("抄写员护手"),"compact overlay retains both items and growth alerts");
                         view.prefs.Folded=false;
                         view.Page(9);
                         check(Find<TextBlock>(view).Any(t=>t.Text=="下一点怎么投"),"talent planner opens");
@@ -63,6 +74,25 @@ static class Presentation
                             check(ReadOverlay().Contains("建议更换"),"new preview on a log held open with an old modification time");
                             writer.WriteLine("ItemChange@ Add Id=3101_test BagNum=1 in PageId=-1 SlotId=2");
                             check(!ReadOverlay().Contains("建议更换"),"remove overlay alert when the gear is equipped");
+                            writer.WriteLine("Log@ SetAllLogsOn! USE_GAME_LOG = true");
+                            writer.WriteLine("AttrUtils:SetPlayerLv = 15");
+                            writer.WriteLine("HomePointItem@ UpdateAddPanel PlayerData:GetTalentPoint() ~= 0");
+                            writer.WriteLine("HomePointItem@ UpdateAddPanel SkillSlotList == 5");
+                            writer.WriteLine("HomePointItem@ UpdateAddPanel SkillSlotList == 0");
+                            string partialHints=ReadOverlay();
+                            check(partialHints.Contains("有天赋点")&&partialHints.Contains("5 个技能可升级")&&!partialHints.Contains("登录角色"),"partial log displays both reminders without an output skill");
+                            overlay.Page(9);
+                            string panel=string.Join(" ",Find<TextBlock>(overlay).Select(t=>t.Text));
+                            check(panel.Contains("5 个技能可升级")&&panel.Contains("有天赋点")&&panel.Contains("日志已连接"),"planner reflects active mid-game status instead of a login request");
+                            for(int n=0;n<7;n++)
+                            {
+                                writer.WriteLine($"ItemChange@ Add Id=3101_test{n} BagNum=1 in PageId=100 SlotId={n}");
+                                Stat(DateTime.UtcNow,"DPS: 100 -> "+(120+n));Stat(DateTime.UtcNow,"DEF: 90 -> 90");
+                            }
+                            string many=ReadOverlay();
+                            check(many.Contains("建议更换 7 件")&&many.Contains("1 / ")&&many.Contains("格 6"),"overlay shows multiple items and page count when crowded");
+                            overlay.Page(3);
+                            check(Find<TextBlock>(overlay).Count(t=>t.Text.StartsWith("背包 #"))==7,"full equipment list preserves every bag cell");
                         }
                         finally{System.IO.File.Delete(temp);}
                         var log=new StreamLog("sample.log");

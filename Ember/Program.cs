@@ -16,9 +16,13 @@ static class Program
                 do{reader.Poll();}while(reader.Pending);
                 var d=reader.Data;
                 var r=new Report(d.Runs,d.Prices);
+                var plan=new GrowthPlan(d,r.Deaths);
                 using var f=File.Open(path,FileMode.CreateNew);
                 JsonSerializer.Serialize(f,new {d.Records,d.Incomplete,d.Logging,Maps=d.Runs.Count,r.Net,r.Seconds,r.Missing,Equipment=d.Gear.Count,d.Offline,d.Pickups,d.Rewards,d.Season,
                     Hero=d.Role.Title,d.Role.Level,TalentPoints=d.Role.Talents.Values.Sum(),Talents=d.Role.Talents.Count,BoardNodes=d.Role.BoardNodes.Count,SkillLevels=d.Role.SkillLevels.Count,Build=d.Role.Digest(d.Prices),d.Role.Inspections,Last=d.Role.Last?.Decision,
+                    Growth=new{plan.MainName,plan.Source,plan.Reference,Level=plan.Main==null?0:d.Role.SkillLevels.GetValueOrDefault(plan.Main.Id),
+                        d.Role.Points.Known,d.Role.Points.Talent,d.Role.Points.Bonus,d.Role.Points.Skills,Earlier=d.Role.EarlierSlots.Count,Upgraded=d.Role.Leveled.Count},
+                    Swaps=d.Role.Swaps.Items.Select(x=>new{x.Cell,x.Wear,x.Trial.Id,x.Recheck}),
                     Runs=d.Runs.Select(x=>new{x.Map,x.Pickups,x.Closed,x.Partial,x.Start,x.Seconds,Amount=x.Gains.Sum(p=>p.Value)}),
                     Stock=d.Stock.Count(),PriorAttributes=d.PreviousStats?.Count,Quotes=d.Prices.Market.Count,Stats=d.Stats.Count,
                     Sample=new[]{10103,11800,21000,21212,40900,40910,30100,30200,30300,30400}.Where(i=>d.Stats.Get(i)!=null).ToDictionary(i=>i,i=>d.Stats.Display(i))});

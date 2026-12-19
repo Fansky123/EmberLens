@@ -28,32 +28,34 @@ public sealed record Trial(int Id,int Gold,decimal Attack,decimal NextAttack,dec
     };
 }
 public record Socket(int Slot,int Id,int[] Links);
-public sealed class Character
+public sealed partial class Character
 {
     public int Hero, Trait, Level;
     public readonly Dictionary<int,int> Skills=[], Careers=[],Talents=[],SkillLevels=[];
     public readonly HashSet<int> BoardNodes=[];
     public Trial? LastUpgrade {get;private set;}
     public Trial? CurrentTrial {get;private set;}
+    public SwapList Swaps {get;}=new();
     public readonly List<Trial> Recent=[];
     public int Inspections {get;private set;}
     public int Revision {get;private set;}
     public Trial? Last=>Recent.FirstOrDefault();
     public string Title=>Trait==5001?"冰焰·吉玛  /  冰结之心":
         Hero>0?$"英雄 #{Hero}"+(Trait>0?$"  /  特性 #{Trait}":""):"等待读取英雄";
-    public IEnumerable<Socket> Layout()
+    public IEnumerable<Socket> Layout()=>Layout(Skills);
+    static IEnumerable<Socket> Layout(Dictionary<int,int> slots)
     {
-        var main=Skills.Where(p=>p.Key is >0 and <100 || p.Key>=1000&&(p.Key-1001)%6==0).OrderBy(p=>p.Key);
+        var main=slots.Where(p=>p.Key is >0 and <100 || p.Key>=1000&&(p.Key-1001)%6==0).OrderBy(p=>p.Key);
         foreach(var (slot,id) in main)
         {
             int start=slot<100?slot*100+1:slot+1;
-            yield return new(slot,id,Enumerable.Range(start,5).Where(Skills.ContainsKey).Select(n=>Skills[n]).ToArray());
+            yield return new(slot,id,Enumerable.Range(start,5).Where(slots.ContainsKey).Select(n=>slots[n]).ToArray());
         }
     }
     public string Direction(Book book)
     {
         int id=Layout().FirstOrDefault()?.Id??0;
-        if(id==0)return "等待主技能";
+        if(id==0)return "主技能尚未同步";
         string name=book.Name(id);
         if(id==7065)return "冰锥术 · 冰冷投射物";
         var tags=(Library.Index.GetValueOrDefault(id)?.Tags??"").Split('、');
@@ -67,16 +69,29 @@ public sealed class Character
     public void Changed()
     {
         Revision++;
+        Swaps.Invalidate();
         InvalidateTrial();
+    }
+    public void BagRevised(int oldId)
+    {
+        if(CurrentTrial?.Id==oldId)CurrentTrial=null;
+        if(LastUpgrade?.Id==oldId)LastUpgrade=null;
+        if(pending?.Id==oldId)pending=null;
+        Revision++;
     }
     public void InvalidateTrial()
     {
         LastUpgrade=CurrentTrial=null;
         pending=null;
     }
+    public void EndSession()
+    {
+        InvalidateTrial();Points.Clear();Swaps.Clear();Revision++;
+    }
     public void Inspect(Trial trial)
     {
         Inspections++;
+        Swaps.Compare(trial);
         if(LastUpgrade is {} last&&(last.Attack!=trial.Attack||last.Defense!=trial.Defense))LastUpgrade=null;
         CurrentTrial=trial;
         if(trial.Upgrade)LastUpgrade=trial;
@@ -92,6 +107,9 @@ public sealed class Character
     static readonly Regex SkillUp=new(@"\bSkillMgr[@:].*?\bSkillId\s*=\s*(\d{1,8})(?:_[\w-]+)?\b.{0,60}?\b(?:Level|Lv)\s*=\s*(\d{1,3})\b",RegexOptions.NonBacktracking|RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     public bool Feed(string s,DateTime at)
     {
+        if(Points.Feed(s,at)){Revision++;return true;}
+        if(ReadUpgrade(s))return true;
+        Swaps.Observe(s,at);
         if(s.Contains("PlayerLv")&&Lv.Match(s) is {Success:true} lv)
         {
             int n=LogReader.Number(lv.Groups[1].Value);

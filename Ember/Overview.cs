@@ -10,6 +10,7 @@ public partial class MainWindow
     void Dashboard()
     {
         bool empty=data.Runs.Count==0;
+        AddPointBanner(false);
         StackPanel hero=V();
         hero.VerticalAlignment=VerticalAlignment.Center;hero.HorizontalAlignment=HorizontalAlignment.Left;
         if(empty&&data.Stats.Count>0)
@@ -29,7 +30,7 @@ public partial class MainWindow
         }
         else if(report.EstimatedNet==null)
         {
-            hero.Put(Row(T(data.Role.Level>0?$"Lv.{data.Role.Level}   {data.Role.Direction(book)}":"本次刷图",16,White,true),Badge(Label,file!=null).Gap(12)),
+            hero.Put(Row(T(data.Role.Level>0?$"Lv.{data.Role.Level}   {GrowthHeading()}":"本次刷图",16,White,true),Badge(Label,file!=null).Gap(12)),
                 Row(T(data.Runs.Sum(r=>r.Pickups).ToString(),40,Orange,true,true),T("次拾取",15,White,true).Gap(10,9),
                     T(data.Runs.Count+" 张地图     "+Duration(report.Seconds),14,Muted,true,true).Gap(19,9)).Gap(top:10),
                 T($"{report.Missing.Length} 种物品待估价，暂无可计算的净收益。",14,Muted).Gap(top:4),
@@ -49,7 +50,7 @@ public partial class MainWindow
         {
             var character=data.Role;
             Body.Put(Panel(Cols([1,0],V(T(character.Title+(character.Level>0?"    Lv."+character.Level:""),16,White,true),
-                T(character.Digest(book) is {Length:>0} s?s:"等待技能栏",13,Muted).Gap(top:5)),
+                T(character.Digest(book) is {Length:>0} s?s:Growth().Main==null?Growth().Source:Growth().MainName+" · "+Growth().Source,13,Muted).Gap(top:5)),
                 Row(Btn("我的角色",()=>Page(6)),Btn(character.Last!=null?"上次对比":"装备鉴定",()=>Page(3)).Gap(8),Btn("问教练",()=>Page(4),true).Gap(8))),15).Gap(top:12));
         }
         if(empty&&data.Stats.Count>0)
@@ -72,8 +73,8 @@ public partial class MainWindow
         {
             var a=V(Title("连接游戏日志"),Divider());
             void Step(int i,string label,string help)=>a.Put(Cols([-45,1],T("0"+i,20,Orange,true,true),V(T(label,15,White,true),WrapText(help).Gap(top:3))).Gap(top:10,bottom:12));
-            Step(1,"开启本机日志","进入游戏设置，找到「开启日志」选项。上传日志不属于这一步。");
-            Step(2,"进入角色，再选择目录","自动查找 UE_game.log。若未找到，可从安装目录中的 TorchLight\\Saved\\Logs 手动选择。");
+            Step(1,"先选择角色进入游戏","进入角色后，在游戏设置中开启本地日志，无需上传。");
+            Step(2,"自动连接或选择日志","焰镜会查找 UE_game.log。若未找到，可从安装目录中的 TorchLight\\Saved\\Logs 手动选择。");
             Step(3,"读取属性，再进图","按 B → 信息，依次打开伤害、生存、其他分页。入图后拾取物品，回城时核对本次收益。");
             Body.Put(Cols([1.48,1],Panel(a).Gap(right:15),V(
                 Panel(V(Title("还没进游戏？"),WrapText("可以先输入两件装备的词条，对比换装前后的增减。也可以用示例数据体验刷图复盘。").Gap(top:12),Row(Btn("对比装备",()=>Page(3)),Btn("试用教练",()=>Page(4)).Gap(10)).Gap(top:19))),

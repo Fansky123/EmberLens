@@ -32,10 +32,11 @@ public partial class MainWindow
         var c=data.Role;
         var banner=Panel(V(Row(Badge(c.Level>0?"Lv. "+c.Level:"等级待同步",true),
             T(data.Season>0?"赛季 "+data.Season:sample?"演练角色":"赛季待同步",13,Muted).Gap(12)),
-            T(c.Title,25,White,true).Gap(top:9),T(c.Direction(book),15,Orange,true).Gap(top:6),
+            T(c.Title,25,White,true).Gap(top:9),T(GrowthHeading(),15,Orange,true).Gap(top:6),
             Row(Btn("天赋助手",()=>OpenGrowth(false),true),Btn("技能加点助手",()=>OpenGrowth(true)).Gap(10),Btn("开荒建议",()=>Page(4)).Gap(10),Btn("装备鉴定",()=>Page(3)).Gap(10),Btn("流派与预算",()=>Page(5)).Gap(10)).Gap(top:14)),22);
         banner.Background=new ImageBrush(Art("rift.png")){Stretch=Stretch.Fill};
         Body.Put(banner);
+        AddPointBanner(false);
         var equip=V(Header("当前穿戴",Badge(data.Gear.Count+" 个槽位",true)),Divider());
         if(data.Gear.Count==0)equip.Put(WrapText("等待登录或穿戴记录。打开背包，在游戏里正常查看装备即可。"));
         foreach(var p in data.Gear.Values.OrderBy(x=>x.Slot))
@@ -48,7 +49,7 @@ public partial class MainWindow
                 equip.Put(WrapText(string.Join("   ",p.Mods.Take(16).Select(x=>x.Key+" "+x.Value))).Gap(9,4,0,8));
         }
         if(data.Gear.Count>0)equip.Put(Divider(),T("点击装备可查百科。仅有编号时保留原值，不推测品级或词缀。",12,Muted));
-        var skills=V(Header("技能连接",Badge(c.Skills.Count+" 个技能")),Divider());
+        var skills=V(Header("技能连接",Badge(c.Skills.Count+" 个当前记录")),Divider());
         var included=new HashSet<int>();
         foreach(var slot in c.Layout())
         {
@@ -65,7 +66,14 @@ public partial class MainWindow
         }
         foreach(var (slot,id) in c.Skills.Where(x=>!included.Contains(x.Value)))
             skills.Put(LineButton(T($"槽 {slot}    {book.Name(id)}",14,Muted),()=>LookUp(id)));
-        if(c.Skills.Count==0)skills.Put(WrapText("等待技能栏记录。游戏商店的可学列表不会算作已装备技能。"));
+        if(c.EarlierSlots.Count>0)
+        {
+            skills.Put(T("同角色上次技能栏 · 待核对",14,Orange,true).Gap(top:8),
+                WrapText(string.Join("  ·  ",c.EarlierSlots.OrderBy(p=>p.Key).Select(p=>book.Name(p.Value)))).Gap(top:4));
+        }
+        if(c.Leveled.Count>0)skills.Put(T("本次技能升级",14,Mint,true).Gap(top:8),
+            WrapText(string.Join("  ·  ",c.Leveled.Select(id=>book.Name(id)+" "+GrowthPlan.Level(c,id)))).Gap(top:4));
+        if(c.Skills.Count+c.EarlierSlots.Count+c.Leveled.Count==0)skills.Put(WrapText("本次还没有技能栏记录。正常升级或更换技能后会自动更新。"));
         skills.Put(Divider(),Header("英雄特性与天赋",Btn("查百科",()=>WikiCategory(2),false,"",true)));
         if(c.Trait==5001)skills.Put(WrapText("冰结之心利用冰冷技能积攒冰能量，满能量触发冰霜脉冲。",White).Gap(top:8));
         if(c.Careers.Count>0)skills.Put(WrapText("天赋板    "+string.Join("  ·  ",c.Careers.Values.Select(TalentNode.BoardName))).Gap(top:8));
@@ -125,8 +133,6 @@ public partial class MainWindow
                 Btn("查看基底",()=>LookUp(t.Id)).Gap(9)).Gap(top:14));
         }
         else auto.Put(WrapText("在游戏背包里查看装备。游戏写出同一件装备的 DPS 和防御对比后，这里会自动显示试穿建议。"),Btn("查看当前穿戴",()=>Page(6)).Gap(top:14));
-        if(c.LastUpgrade is {} best&&best!=c.CurrentTrial&&LiveTrial(best))
-            auto.Put(Divider(),T("刚才可换  ·  "+book.Name(best.Id),16,Mint,true),WrapText(best.Summary,White));
         var recent=V(Header("最近比较",Badge("相同结果合并")),Divider());
         foreach(var r in c.Recent.Take(7))
             recent.Put(LineButton(Table([1.28,.83,.83,1.15],[book.Name(r.Id),r.Offense.ToString("+0.##;-0.##;0"),r.Survival.ToString("+0.##;-0.##;0"),r.Decision],

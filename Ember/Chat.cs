@@ -11,11 +11,19 @@ public partial class MainWindow
         automatic?0:wikiId,!automatic&&materials.Any()?Guidance.Craft(materials,book,prefs.Budget,data.Role.CurrentTrial):"");
     void Chat()
     {
+        Body.Put(Panel(AutoControls(),16).Gap(bottom:14));
         var left=V(Header("开荒与流派",Badge("离线免费",true)),Divider());
         var guide=V();
         void Fill()
         {
             guide.Children.Clear();
+            if(prefs.LiveCoach)
+            {
+                var advice=LiveAdvice.For(data,report,Growth(),VisibleSwaps());
+                guide.Put(T("现在 · "+advice.Stage,15,Mint,true),WrapText(advice.Action,White).Gap(top:5));
+                if(advice.Farm!="")guide.Put(WrapText("刷图   "+advice.Farm,White).Gap(top:5));
+                guide.Put(Divider());
+            }
             foreach(var tip in Guidance.For(data,report,prefs.Budget))guide.Put(T(tip.Title,14,Orange,true).Gap(bottom:4),WrapText(tip.Text,White).Gap(bottom:12));
             guide.Put(Title("刷图建议").Gap(bottom:7),WrapText(report.Advice(book)[0]));
         }
@@ -38,7 +46,7 @@ public partial class MainWindow
                 "发送给 AI":"取消请求",()=>{if(cancel==null)Submit();else cancel.Cancel();},true);
         right.Put(Cols([1,0],Row(Btn("粘贴截图",Paste,false,"\uE77F"),Btn("清空",()=>{reply="";question="";image=null;Draw();},false,"",true)),send).Gap(top:12),
             Divider(),Title("教练回复"),WrapText(cancel!=null?"模型正在分析这次快照…":reply.Length==0?"可在个人中心启用平台模型，或在设置中填写自备密钥。在线分析可能按用量计费。":reply,reply.Length==0?Muted:White).Gap(top:10));
-        right.Put(T(lastUsage,12,Muted).Gap(top:10),Divider(),AutoControls());
+        right.Put(T(lastUsage,12,Muted).Gap(top:10));
         Body.Put(Cols([1,1.45],Panel(left).Gap(right:16),Panel(right)));
     }
     void Paste()

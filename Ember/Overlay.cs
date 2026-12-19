@@ -115,7 +115,7 @@ public partial class MainWindow
         };
         win.Closing+=(_,_)=>overlayInput?.Dispose();
         win.Closed+=(_,_)=>{
-            prefs.X=win.Left;prefs.Y=win.Top;overlay=null;activeUpgrade=null;overlayInput=null;overlayModeFailed=false;
+            prefs.X=win.Left;prefs.Y=win.Top;overlay=null;newestSwap=null;overlayInput=null;overlayModeFailed=false;
             if(!disposed)prefs.RememberOverlay=false;
             Save();refreshOverlayOptions?.Invoke();
         };

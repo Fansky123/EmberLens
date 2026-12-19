@@ -49,6 +49,9 @@ public sealed class GrowthPlan
     public bool HasUnmapped {get;}
     public bool NeedsDefense {get;}
     public string MainName {get;}
+    public bool Reference {get;}
+    public string Source {get;}
+    public string Direction {get;}
     public string[] Tags {get;}
     public static string Level(Character c,int id)=>c.SkillLevels.TryGetValue(id,out int n)?"Lv."+n:"等级待同步";
 
@@ -63,10 +66,17 @@ public sealed class GrowthPlan
     public GrowthPlan(LogReader d,int deaths,GrowthGoal goal=GrowthGoal.Balanced,int selected=0)
     {
         var c=d.Role;
-        var layout=c.Layout().ToArray();
-        Choices=layout.Where(s=>IsOutput(s.Id)).DistinctBy(s=>s.Id).ToArray();
+        var layout=c.PlanningLayout().ToArray();
+        var equipped=c.Layout().Select(x=>x.Id).ToHashSet();
+        Choices=layout.Concat(c.Leveled.Where(id=>!c.SlotsReset&&!layout.Any(x=>x.Id==id)).Select(id=>new Socket(0,id,[])))
+            .Where(s=>IsOutput(s.Id)).DistinctBy(s=>s.Id)
+            .OrderByDescending(x=>equipped.Contains(x.Id)).ThenByDescending(x=>c.Leveled.Contains(x.Id)).ThenBy(x=>x.Slot==0).ToArray();
         Main=Choices.FirstOrDefault(s=>s.Id==selected)??Choices.FirstOrDefault();
-        MainName=Main==null?"等待主技能":d.Prices.Name(Main.Id);
+        MainName=Main==null?"主技能尚未同步":d.Prices.Name(Main.Id);
+        Reference=Main!=null&&(!equipped.Contains(Main.Id)||Main.Links.Any(id=>!c.Skills.ContainsValue(id)));
+        Source=Main==null?(d.Logging==false?"游戏日志已关闭":d.Offline?"上次游戏已结束":d.Logging==true?"日志已连接 · 缺少技能栏记录":"尚未读到技能栏"):
+            Main.Slot==0?"本次升级记录 · 技能槽待核对":
+            Reference?(c.Leveled.Contains(Main.Id)?"本次升级记录 · 连接参考上次":"同角色上次技能栏 · 待核对"):"本次技能栏";
         Tags=Main==null?[]:SkillTags(Main.Id);
         bool Has(string s)=>Tags.Contains(s);
         bool spell=Has("法术"),hit=Has("攻击"),pet=Has("召唤")||Has("哨卫"),dot=Has("持续")&&!Has("直射")&&!pet;
@@ -83,14 +93,18 @@ public sealed class GrowthPlan
         Boards=listed.Keys.Concat(known.Select(a=>all[a.Key].Board)).Concat(careers).Distinct().ToArray();
         Spent=known.Sum(a=>a.Value);
         HasUnmapped=known.Length<c.Talents.Count||c.BoardNodes.Any(id=>!all.ContainsKey(id));
-        Strategy=Main==null?"登录角色后，在游戏中装上输出技能。只按已装备技能给出加点建议。":
+        Direction=Main==null?"打开天赋页，先核对可用点数。":NeedsDefense?"优先核对最大生命、护盾和抗性，减少连续死亡。":
+            cold&&missile?"优先看冰冷伤害、投射物伤害和施法速度。":pet?"优先看召唤物或哨卫专用的伤害与速度。":
+            dot?"优先看持续伤害和对应元素的伤害。":spell?"优先看法术伤害、技能等级和施法速度。":
+            hit?"优先看攻击伤害、攻击速度和主技能的伤害类型。":"按主技能标签核对可选节点。";
+        Strategy=Main==null?"天赋与技能升级提醒会单独显示，不需要完整技能栏。":
             NeedsDefense?(goal==GrowthGoal.Survival?"优先补足生存，保留位移和回复。":"近期有死亡，优先补生存，再对比同图耗时。"):
             goal==GrowthGoal.Clear?"清图优先。先比较覆盖与移动速度，再看清完一张图的用时。":
             goal==GrowthGoal.Damage?"攻坚优先。先看适用于主技能的增伤，再比较同一精英的击杀时间。":
             "先保证主输出稳定施放，再按伤害类型和实际消耗补强。";
         if(Main==null)
         {
-            SkillHint="先装上主输出，再查看技能和辅助顺序";
+            SkillHint="技能栏待同步，升级提醒单独显示";
             TalentHint="等待读取主技能与天赋板";
             return;
         }
@@ -102,9 +116,9 @@ public sealed class GrowthPlan
             Upgrades.Add(new(id,d.Prices.Name(id),role+"  ·  "+Level(c,id),why));
         }
         Upgrade(Main.Id,"主输出",mainReason);
-        foreach(var id in Main.Links)Upgrade(id,"已连辅助",id switch{
-            7401=>"已连散射，清群时看覆盖，不把投射物数量直接当成单体增伤。",
-            7412=>"已连凛冽冰冻，保留并观察冰冻效果，再比较其他辅助。",
+        foreach(var id in Main.Links)Upgrade(id,Reference?"参考辅助":"已连辅助",id switch{
+            7401=>"散射适合扩大清群覆盖，不把投射物数量直接当成单体增伤。",
+            7412=>"凛冽冰冻可先观察冰冻效果，再比较其他辅助。",
             _=>"先确认对主技能生效，再看升级后的能量与消耗。"
         });
         var utility=layout.Where(s=>s.Id!=Main.Id&&SkillTags(s.Id).Any(t=>t is "回复" or "位移" or "防护" or "灵药"))

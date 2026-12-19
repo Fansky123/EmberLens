@@ -77,6 +77,7 @@ sealed class GearReader
         public Dictionary<string,string> Mods=[];
     }
     public int Lines,Season;
+    public ulong Owner;
     public readonly Character Role=new();
     readonly Dictionary<string,(int id,int level)> nodes=[];
     readonly Dictionary<string,(int slot,int id)> layout=[];
@@ -103,6 +104,7 @@ sealed class GearReader
         if(path[^1]=="SeasonId"&&(path.Length==1||path[0].Equals("player",StringComparison.OrdinalIgnoreCase))){Season=n;return;}
         if(path[0].Equals("player",StringComparison.OrdinalIgnoreCase)||path.Length==1)
         {
+            if(path[^1]=="PlayerId")ulong.TryParse(raw,out Owner);
             if(path[^1]=="HeroId")Role.Hero=n;
             if(path[^1]=="HeroPurchaseId")Role.Trait=n;
             if(path[^1]=="Level"&&n is >0 and <=200)Role.Level=n;

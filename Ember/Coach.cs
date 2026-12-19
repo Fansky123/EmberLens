@@ -47,6 +47,8 @@ public static class Coach
             示例=sample,赛季=data.Season,英雄=c.Title,等级=c.Level,流派与目标=profile,初火预算=budget,
             方向=c.Direction(prices),技能连接=c.Digest(prices),技能等级=c.SkillLevels.Take(20),
             天赋板=c.Careers.Take(6),已知天赋节点=c.Talents.Take(45),
+            加点提醒=c.Points.Summary,本次已升级=c.Leveled.Take(12).Select(id=>new{技能=prices.Name(id),等级=c.SkillLevels.GetValueOrDefault(id)}),
+            背包提升=c.Swaps.Items.Where(x=>!x.Recheck&&x.Cell!=null).Take(8).Select(x=>new{部位=x.Part,名称=prices.Name(x.Trial.Id),变化=x.Change}),
             当前装备补充=a,候选装备补充=b,打造成本=craft,
             最近一次游戏对比=trial==null?null:new {基底=prices.Name(trial.Id),trial.Gold,trial.Attack,trial.NextAttack,trial.Defense,trial.NextDefense,估值=Guidance.Value(data,trial)},
             路线=routes.Take(5),含整理时薪=report.SessionHourly,预计手续费=report.Fees,图内时薪=report.Hourly,

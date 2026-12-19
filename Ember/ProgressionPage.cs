@@ -21,6 +21,32 @@ public partial class MainWindow
     {
         growthSkills=skills;Page(9);
     }
+    string GrowthHeading()
+    {
+        var g=Growth();var c=data.Role;
+        if(g.Main==null)return c.Trait>0?c.Title:c.Level>0?"角色已识别":"技能栏尚未同步";
+        return g.Reference?g.MainName+(c.Leveled.Contains(g.Main.Id)?" · 本次升级":" · 上次技能栏"):
+            g.Main.Id==c.Layout().FirstOrDefault()?.Id?c.Direction(book):g.MainName+" · 主输出";
+    }
+    void AddPointBanner(bool includeIdle)
+    {
+        var p=data.Role.Points;
+        if(data.Offline||data.Logging==false||!includeIdle&&!p.Any)return;
+        if(!p.Any&&!p.Known)return;
+        var talents=p.TalentLabel;
+        var skills=p.SkillLabel;
+        if(p.Skills>0&&p.Slot)skills+=" · 可调整技能槽";
+        Border Tile(string title,string label,bool skill)
+        {
+            bool available=label!="";
+            string fallback=p.Known?"暂无新提醒":"正在同步";
+            var row=Cols([0,1,0],T(title,14,Muted,true).Gap(right:16),
+                T(available?label:fallback,16,available?Mint:White,true),
+                Btn(skill?"看技能":"看天赋",()=>OpenGrowth(skill),false,"",true));
+            return Panel(row,12,available?"#153333":Base);
+        }
+        Body.Put(Cols([1,1],Tile("天赋",talents,false).Gap(right:7),Tile("技能",skills,true).Gap(7)).Gap(bottom:14));
+    }
     void GrowthPage()
     {
         var g=Growth();var c=data.Role;
@@ -36,8 +62,13 @@ public partial class MainWindow
         foreach(var (mode,label) in new[]{(GrowthGoal.Balanced,"均衡"),(GrowthGoal.Clear,"清图"),(GrowthGoal.Damage,"攻坚"),(GrowthGoal.Survival,"生存")})
             goals.Put(Switch(label,growthGoal==mode,()=>growthGoal=mode));
         Body.Put(Cols([1,0],tabs,goals).Gap(bottom:10));
+        AddPointBanner(true);
         var banner=V(Cols([1,0],T((c.Level>0?"Lv."+c.Level+"    ":"")+g.MainName+(g.Main!=null?"   ·   "+GrowthPlan.Level(c,g.Main.Id):""),21,White,true),
-            Badge("离线建议 · 不消耗余额",true)),WrapText(g.Strategy,Muted).Gap(top:8));
+            Badge(data.Offline?"上次游戏":g.Source,!data.Offline&&!g.Reference&&g.Main!=null)),WrapText(g.Strategy,Muted).Gap(top:8));
+        if(g.Reference&&c.EarlierAt!=default)
+            banner.Put(T($"技能连接参考同一角色 {c.EarlierAt.ToLocalTime():MM-dd HH:mm} 的记录。本次技能调整和升级记录优先。",13,Orange).Gap(top:7));
+        if(c.Leveled.Count>0)
+            banner.Put(WrapText("本次已升级    "+string.Join("    ",c.Leveled.Select(id=>book.Name(id)+" "+GrowthPlan.Level(c,id))),Mint).Gap(top:6));
         if(g.Choices.Length>1)
         {
             var pick=new WrapPanel{Margin=new(0,13,0,0)};
@@ -48,16 +79,19 @@ public partial class MainWindow
         }
         if(g.Main==null)
         {
-            banner.Put(Divider(),WrapText("没有识别到可判断的输出技能。请开启游戏本地日志，进入角色后查看技能栏。位移、药水和未装备的商店技能不会当成主输出。",White),
+            string why=data.Offline?"游戏已结束，以上是上次读取的记录。":data.Logging==false||file==null?
+                "先选择角色进入游戏，再在设置里开启本地日志。焰镜会自动连接。":
+                "已连接游戏。当前日志没有写出主输出技能。正常升级或更换技能后会自动更新，也可先查看游戏里的升级提示。";
+            banner.Put(Divider(),WrapText(why,White),
                 Row(Btn("我的角色",()=>Page(6)),Btn("查看设置",()=>Page(5)).Gap(9)).Gap(top:12));
         }
         Body.Put(Panel(banner,18).Gap(bottom:14));
         if(growthSkills)DrawSkillPlan(g,c);else DrawTalents(g,c);
-        Body.Put(WrapText("数据来自角色登录快照和后续明确的变更记录。日志不一定包含最新等级、可用点数或能量，操作前在游戏内核对。重新进入角色可更新快照。").Gap(top:12));
+        Body.Put(WrapText("提醒跟随游戏的加点面板更新。日志只提示有无天赋点，具体点数和能量请以游戏为准。建议在本机计算，不消耗余额。").Gap(top:12));
     }
     void DrawTalents(GrowthPlan g,Character c)
     {
-        var list=V(Header("下一点怎么投",Badge("从中选一项")),Divider());
+        var list=V(Header("下一点怎么投",Badge(g.Nodes.Count>0?"从中选一项":"加点方向")),Divider());
         for(int i=0;i<g.Nodes.Count;i++)
         {
             var o=g.Nodes[i];var n=o.Node;
@@ -70,12 +104,15 @@ public partial class MainWindow
         }
         if(g.Nodes.Count==0)
         {
-            string reason=g.Main==null?"等待读取主输出。":g.Boards.Length==0?"尚未读到已选择的天赋板，先按主技能核对右侧方向。":
-                "当前记录中没有可以明确推荐的下一点。检查前置连线、核心天赋与已投入点数，必要时重新登录角色同步。";
+            string reason=g.Main==null?(c.Points.Talent?"你有天赋点可分配。打开游戏天赋页，先核对已点路线和前置条件。":"缺少主技能记录，暂不推荐具体节点。"):g.Boards.Length==0?g.Direction:
+                "请先检查前置连线、核心天赋与已投入点数。当前记录中没有可以明确推荐的下一点。";
             list.Put(WrapText(reason,White));
         }
-        list.Put(Divider(),WrapText("有空余点数时再投入。以上是同一份快照的备选，不能按列表一次点完。"));
-        var info=V(Header("天赋板与进度",Badge(g.Boards.Length==0?"等待快照":"已投入 "+g.Spent+" 点",g.Spent>0)),Divider());
+        if(g.Nodes.Count>0)list.Put(Divider(),WrapText("有空余点数时再投入。以上是同一份记录的备选，不能按列表一次点完。"));
+        var info=V(Header("天赋板与进度",Badge(g.Boards.Length==0?"节点未同步":"已投入 "+g.Spent+" 点",g.Spent>0)),Divider());
+        if(g.Boards.Length==0&&c.EarlierBoards.Length>0)
+            info.Put(T("上次天赋板    "+string.Join(" / ",c.EarlierBoards.Select(TalentNode.BoardName)),15,White,true),
+                WrapText("本次未读到各节点的新点数，先按技能方向选择。").Gap(top:6,bottom:12));
         foreach(var group in g.Boards)
         {
             var taken=c.Talents.Where(x=>TalentNode.All.GetValueOrDefault(x.Key)?.Board==group).OrderBy(x=>x.Key).ToList();
@@ -99,13 +136,13 @@ public partial class MainWindow
             }
             info.Put(WrapText("按实际开放的天赋板选择，不需要重置已有路线。").Gap(top:9));
         }
-        if(g.Boards.Length==0&&g.Main==null)info.Put(WrapText("进入角色后读取已分配节点。"));
+        if(g.Boards.Length==0&&g.Main==null&&c.EarlierBoards.Length==0)info.Put(WrapText("当前日志没有已分配节点，天赋点提醒仍可单独更新。"));
         Body.Put(Cols([1.22,1],Panel(list).Gap(right:14),Panel(info)));
     }
     void DrawSkillPlan(GrowthPlan g,Character c)
     {
-        var order=V(Header("技能升级顺序",Badge("已装备",true)),Divider());
-        if(g.Upgrades.Count==0)order.Put(WrapText("读取主技能后显示升级顺序。"));
+        var order=V(Header("技能升级顺序",Badge(g.Reference?"参考顺序":g.Main==null?"未同步":"已装备",g.Main!=null&&!g.Reference)),Divider());
+        if(g.Upgrades.Count==0)order.Put(WrapText(c.Points.Skills>0?"打开技能页查看带有升级标记的技能。优先升级主输出，再核对已连接的辅助和消耗。":"读取主技能后显示升级顺序。"));
         int index=0;
         foreach(var step in g.Upgrades)
         {
@@ -116,8 +153,8 @@ public partial class MainWindow
                 WrapText(step.Action).Gap(top:5),T(next,12,Muted).Gap(top:4));
             order.Put(LineButton(line,()=>LookUp(step.Id),index==1),Divider());
         }
-        order.Put(WrapText("点击技能查看百科。只列主技能、已连辅助及相关生存技能，升级前留足资源。"));
-        var links=V(Header("主技能连法",Badge(g.Main==null?"待同步":g.Main.Links.Length+" 个已连",g.Main!=null)),Divider());
+        order.Put(WrapText("点击技能查看百科。顺序供规划参考，可升级的具体技能以游戏内标记为准。"));
+        var links=V(Header("主技能连法",Badge(g.Main==null||g.Main.Slot==0?"待同步":g.Main.Links.Length+(g.Reference?" 个参考连接":" 个已连"),g.Main!=null&&!g.Reference)),Divider());
         if(g.Main is {} main)
         {
             links.Put(T(g.MainName,18,Orange,true),WrapText(string.Join("  ·  ",g.Tags)).Gap(top:6));

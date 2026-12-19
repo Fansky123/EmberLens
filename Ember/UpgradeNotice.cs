@@ -21,7 +21,6 @@ internal sealed class UpgradeGate
 public partial class MainWindow
 {
     UpgradeGate upgradeGate=new();
-    Trial? activeUpgrade;
     bool gearBalloon;
     // A continuously open Windows log can retain an old last-write timestamp.
     // Compare the logged event with the newest event and UTC, not file metadata.

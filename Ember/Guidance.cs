@@ -10,8 +10,8 @@ public static class Guidance
         bool cold=attack?.Id==7065;
         if(c.Level==0&&attack==null&&d.Gear.Count==0)
             yield return new("先读取角色",d.Logging==true?
-                "日志已开启。按 B 打开背包，查看信息页的伤害、生存和其他属性。完整角色资料会在下次进入角色时读取。":
-                "开启本地日志后进入角色，打开背包信息页。当前信息不足，暂不评判战力。");
+                "日志已开启。按 B 打开背包，查看信息页的伤害、生存和其他属性。":
+                "选择角色进入游戏，再开启本地日志，打开背包信息页。");
         if(c.Level is >0 and <30)
             yield return new($"Lv.{c.Level}  ·  先推进主线",cold?
                 "以冰锥术清群，寒冰传送留作脱离。遇到精英先走位再施法，别在过渡装备上反复投入。":
@@ -77,13 +77,14 @@ public static class Guidance
 }
 public sealed class TriggerGate
 {
-    readonly HashSet<string> seen=[];
+    readonly Queue<string> seen=[];
     DateTime next;
     public int Sent {get;private set;}
-    public const int Cap=10;
     public bool Allow(string key,DateTime now,bool enabled)
     {
-        if(!enabled||key.Length==0||Sent>=Cap||now<next||!seen.Add(key))return false;
+        if(!enabled||key.Length==0||now<next||seen.Contains(key))return false;
+        if(seen.Count>=64)seen.Dequeue();
+        seen.Enqueue(key);
         Sent++;next=now.AddSeconds(60);return true;
     }
 }

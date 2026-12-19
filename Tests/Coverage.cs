@@ -137,7 +137,7 @@ static class Coverage
         var gate=new TriggerGate();
         check(!gate.Allow("A",now,false)&&gate.Allow("A",now,true)&&!gate.Allow("B",now.AddSeconds(4),true)&&!gate.Allow("A",now.AddMinutes(2),true),"automatic opt-in, cooldown and repeated decision guard");
         for(int i=1;i<=12;i++)gate.Allow(i.ToString(),now.AddMinutes(i+2),true);
-        check(gate.Sent==10,"automatic invocation cap");
+        check(gate.Sent==13,"automatic requests continue after the tenth decision");
         var sample=Preview.Build();var tmp=Directory.CreateTempSubdirectory("ember-history-");
         try
         {
