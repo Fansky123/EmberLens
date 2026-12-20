@@ -10,9 +10,9 @@ public partial class MainWindow
     string statFilter="";
     bool pastStats;
     int craftMaterial=200003;
-    void AskAbout(string prompt)
+    void AskAbout(string prompt,int article=0)
     {
-        question=prompt;Page(4);
+        question=prompt;questionArticle=article;reply=lastUsage="";image=null;Page(4);
     }
     static Border Tile(string label,string value,string color=White,double size=20)
         =>Panel(V(T(label,12,Muted),T(value,size,color,true,true).Gap(top:5)),15,"#20283B");

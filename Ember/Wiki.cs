@@ -44,6 +44,7 @@ public static class Library
         Explain(-111,"冰冷技能可以为吉玛积攒冰能量。能量蓄满时会释放冰霜脉冲。开荒时先保证主技能持续施放，再比较爆发和清群效率。");
         Explain(7065,"冰冷法术，发射可弹射的冰锥。搭配散射可以增加覆盖，但不要把投射物数量直接当作对单增伤倍数。分别测试清群和精英耗时。");
         Explain(7401,"为匹配的投射物技能增加投射物。连接后观察耗蓝和覆盖，单体收益还取决于主技能的命中规则。");
+        Explain(7406,"先对照主技能的直射、抛射标签，在连接槽查看这枚辅助是否可选。仅凭投射物标签不能确定能否连接。可连接时，固定主技能与地图，只换这一枚辅助，对比清群时间和消耗。");
         Explain(7074,"冰冷位移法术。先用它规避危险地面和拉开距离，注意冷却，避免把脱离手段全部用于赶路。");
         Explain(7169,"一段时间内回复生命与魔力。提前留意资源消耗和回复窗口，不要把持续回复当作瞬间回满。");
         Explain(Book.Flame,"焰镜的估值单位。1 个初火源质按 1 火计算，直接拾取不扣交易手续费。");
@@ -99,7 +100,7 @@ public partial class MainWindow
                 side.Put(Divider(),T("相关辅助   ·   需核对连接条件",13,Muted));
                 foreach(var link in aux)side.Put(Btn(link.Name+(mine.Contains(link.Id)?"    已装配":""),()=>LookUp(link.Id),false,"",true));
             }
-            side.Put(Divider(),Btn("结合我的角色问教练",()=>AskAbout($"请结合百科「{a.Name}」和当前角色给出具体用法、前提条件与一个验证方法。"),true),
+            side.Put(Divider(),Btn("结合我的角色问教练",()=>AskAbout($"请结合百科「{a.Name}」和当前角色给出具体用法、前提条件与一个验证方法。",a.Id),true),
                 Btn(a.Path==""?"资料索引  ↗":"查阅编年史  ↗",()=>OpenSource(a.Source),false,"",true).Gap(top:9),
                 T("参考火炬编年史 SS14。流派建议由焰镜整理，具体数值请以游戏当前版本为准。",12,Muted).Gap(top:6));
         }

@@ -154,6 +154,42 @@ static class Presentation
                         byok.Resume.TrySetResult();
                         await view.RunQuestion("{}",view.question,view.DecisionKey(),false,null,personal);
                         check(byok.Direct&&view.reply=="已复核","personal API works without platform sign-in and sends its key directly");
+                        view.Page(7);
+                        Find<TextBox>(view).Single().Text="投射物分裂";
+                        Click("结合我的角色问教练");
+                        check(view.question==CoachChecks.WikiQuestion&&Find<TextBlock>(view).Any(x=>x.Text.Contains("百科「投射物分裂」")),
+                            "wiki action sets a visible question topic");
+                        using(var preview=JsonDocument.Parse(view.Snapshot()))
+                        using(var auto=JsonDocument.Parse(view.Snapshot(true)))
+                        {
+                            check(CoachChecks.Compatible(preview.RootElement)&&CoachChecks.Compatible(auto.RootElement)&&
+                                preview.RootElement.GetProperty("百科")[0].GetString()!.StartsWith("投射物分裂")&&
+                                !auto.RootElement.GetProperty("百科").EnumerateArray().Any(x=>x.GetString()!.StartsWith("投射物分裂"))&&
+                                auto.RootElement.GetProperty("当前装备补充").GetString()=="",
+                                "automatic context omits manual wiki selection and hand-entered gear");
+                        }
+                        var manual=new Provider();
+                        using var manualClient=new HttpClient(manual);
+                        var one=view.Submit(manualClient);
+                        await view.Submit(manualClient);
+                        manual.Resume.TrySetResult();
+                        await one;
+                        check(manual.Calls==1&&manual.Text.Contains(CoachChecks.WikiQuestion)&&manual.Text.Contains("Projectile_Split")&&
+                            manual.Text.Contains("冰锥术")&&view.reply=="已复核","send without confirmation carries the selected article and rejects duplicate submits");
+                        await view.Submit(manualClient);
+                        check(manual.Calls==2&&view.reply=="已复核","repeat manual send is direct, independent of the auto cooldown");
+                        Click("诊断生存");
+                        check(!view.Snapshot().Contains("Projectile_Split"),"unrelated question preset clears the earlier wiki selection");
+                        Click("清空");await view.Submit(manualClient);
+                        check(manual.Calls==2&&view.reply.Contains("输入"),"invalid draft shows inline guidance without a model call");
+                        view.Page(5);
+                        var only=Find<CheckBox>(view).Single(x=>x.Content?.ToString()=="仅手动提问时使用在线模型");
+                        only.IsChecked=true;only.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        view.Page(4);
+                        check(view.prefs.ManualAIOnly&&view.prefs.LiveCoach&&Find<TextBlock>(view).Any(x=>x.Text=="本地 · 免费"),
+                            "manual-only option retains the local real-time coach");
+                        view.question="怎么选天赋？";await view.Submit(manualClient);
+                        check(manual.Calls==3&&view.reply=="已复核","manual-only mode still sends directly on demand");
                         view.ShowActivated=false;view.ShowInTaskbar=false;view.Opacity=0;
                         view.Show();view.SetupTray();
                         check(view.TrayAvailable,"system tray icon created");
@@ -182,12 +218,18 @@ static class Presentation
     sealed class Provider:HttpMessageHandler
     {
         public bool Direct {get;private set;}
+        public int Calls {get;private set;}
+        public string Text {get;private set;}="";
         public TaskCompletionSource Resume=new(TaskCreationOptions.RunContinuationsAsynchronously);
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken token)
         {
+            Calls++;
+            var payload=await req.Content!.ReadAsStringAsync(token);
+            using var parsed=JsonDocument.Parse(payload);
+            Text=parsed.RootElement.GetProperty("messages")[1].GetProperty("content").GetString()!;
             Direct=req.RequestUri?.AbsoluteUri=="https://provider.example.invalid/v1/chat/completions"&&
                 req.Headers.Authorization?.ToString()=="Bearer byok-test-only"&&
-                !(await req.Content!.ReadAsStringAsync(token)).Contains("byok-test-only");
+                !payload.Contains("byok-test-only");
             await Resume.Task.WaitAsync(token);
             return new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent("""{"choices":[{"message":{"content":"已复核"}}],"usage":{"prompt_tokens":100,"completion_tokens":20}}""",Encoding.UTF8,"application/json")};
         }

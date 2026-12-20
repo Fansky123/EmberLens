@@ -101,7 +101,7 @@ public partial class MainWindow:Window
         cancel?.Cancel();reply="";image=null;question="";before="";after="";comparison="";selection=-1;
         filter="";pricePage=0;priceScope=0;focusId=0;
         statFilter="";pastStats=false;materials.Clear();range=0;statsView=0;wikiQuery="";wikiId=0;
-        StopAuto();lastDecision="";autoReply="";alertNote="";
+        ResetDecision();questionArticle=0;lastUsage="";alertNote="";
         focusSkill=0;growthGoal=GrowthGoal.Balanced;growthCache=null;growthKey=null;upgradeGate=new();newestSwap=null;swapPages=0;
     }
     void Demo()

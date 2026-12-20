@@ -34,6 +34,11 @@ call(dotnet,["build","Tests/Tests.csproj","-c","Release","--nologo"]);
 const client = path.join(tests,"Tests.exe");
 call(client,[]);
 call("go",["-C","server","test","./...","-count=1","-v"],{env:{EMBER_TEST_CLIENT:client}});
+// Optional integration against the shared account server. Its Ember endpoint
+// validates a stricter set of top-level fields than the standalone service.
+if(process.env.EMBER_SHARED_SERVER){
+    call("go",["-C",path.resolve(process.env.EMBER_SHARED_SERVER),"test","./cmd/tavern-admin","-run","Ember|SharedWallet","-count=1","-v"],{env:{EMBER_TEST_CLIENT:client}});
+}
 call(dotnet,["publish","Ember/Ember.csproj","-c","Release","-o",app,"--no-restore"]);
 const exe=path.join(app,"EmberLens.exe");
 const replay=call(process.execPath,["Tests/replay.cjs",exe],{silent:true}).toString();

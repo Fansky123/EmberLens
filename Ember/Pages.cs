@@ -24,7 +24,7 @@ public partial class MainWindow
         Body.Put(Panel(V(Header("补充词条对比",Badge("本地计算",true)),WrapText("每行一个词条，使用相同的名称和单位。例如「冰冷抗性 18%」。").Gap(top:9,bottom:18),
             Cols([1,1],V(T("当前装备",14,Muted,true).Gap(bottom:8),a).Gap(right:7),V(T("候选装备",14,Muted,true).Gap(bottom:8),b).Gap(7)),
             Row(Btn("本地对比",()=>{comparison=Coach.Compare(before,after);((TextBlock)info).Text=comparison;},true),
-                Btn("结合流派问 AI",()=>{question="结合我的流派、预算和面板，换这件装备会损失什么？请指出优先核对的词条。";Page(4);}).Gap(12)).Gap(top:16),
+                Btn("结合流派问 AI",()=>AskAbout("结合我的流派、预算和面板，换这件装备会损失什么？请指出优先核对的词条。")).Gap(12)).Gap(top:16),
             Divider(),Title("词条变化").Gap(bottom:10),info)).Gap(top:14));
         CraftPlan();
     }
@@ -56,7 +56,7 @@ public partial class MainWindow
                 }
                 prefs.Endpoint=url.Text.Trim();prefs.Model=model.Text.Trim();sessionKey=password.Password.Trim();
                 prefs.Build=build.Text.Trim();Save();RefreshReport();
-                if(apiChanged&&!useWallet)OfferOnlineCoach();
+                if(apiChanged&&!useWallet)EnableOnlineCoach();
                 status.Text=useWallet?"设置已保存，当前仍使用平台模型。":$"自备 API   ·   {dst.Host}    {prefs.Model}";
             }catch(ArgumentException e){status.Text=e.Message;}
         }
@@ -68,7 +68,8 @@ public partial class MainWindow
             OverlayOptions().Gap(top:16),TrayOptions().Gap(top:16),
             Panel(V(Title("统计口径"),WrapText("净收益 = 已计价掉落 − 开图消耗 − 预计手续费。仅对非初火源质掉落模拟卖出扣费。默认 0%，实际费率请按游戏调整。低于 30 秒不估算时薪。所有地图按最新有效报价重算。").Gap(top:11),Divider(),
                 T($"焰镜   v{typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}     独立制作的非官方工具",12,Muted))).Gap(top:16)).Gap(right:15),
-            Panel(V(Header("自备 API",Badge("密钥仅本次有效",true)),WrapText("兼容 Chat Completions。实时教练默认使用本地分析，授权调用自备模型后由服务商计费。").Gap(top:10),
+            Panel(V(Header("自备 API",Badge("密钥仅本次有效",true)),WrapText("兼容 Chat Completions。保存可用的接口后，实时教练开启时会按变化发送摘要，每分钟最多一次。服务商可能按用量计费。").Gap(top:10),
+                ManualOnlyOption(false).Gap(top:9),
                 T("接口地址",13,Muted).Gap(top:13,bottom:6),url,T("模型",13,Muted).Gap(top:13,bottom:6),model,
                 T("API Key",13,Muted).Gap(top:13,bottom:6),password,
                 T("流派与目标（可选）",13,Muted).Gap(top:13,bottom:6),build,

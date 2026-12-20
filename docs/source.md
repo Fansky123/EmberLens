@@ -10,6 +10,12 @@
 4. 若需同时生成安装版，安装 NSIS 3 并将 `makensis.exe` 放入 PATH，或用环境变量 `MAKENSIS` 指定文件路径。执行 `node scripts/release.cjs`。如果 .NET 不在 PATH 中，可用 `node scripts/release.cjs "你的 dotnet.exe 路径"`。脚本构建客户端并运行测试，在 work 的独立目录下输出 EXE 安装包、ZIP 免安装包、校验文件和演示截图。
 5. 不安装 NSIS 时可用 `node scripts/release.cjs --portable-only`。以后执行 `node scripts/installer.cjs work/实际构建目录` 可补打安装版。此命令先比对 ZIP、四个分发文件和原校验表，使用同一份程序打包，保留 ZIP 的原始校验值。
 
+### 验证 AI 提问
+
+桌面测试会模拟从「投射物分裂」进入教练，检查百科优先级、升级记录、未同步的面板、直接发送和重复点击。自建版可独立运行。维护共用钱包的开发者可将 `EMBER_SHARED_SERVER` 设为酒馆工程的 `server` 目录，再运行发布脚本。它会用同一份客户端测试程序连接临时数据库和模拟模型，分别校验两档模型的焰镜摘要、请求编号和扣费。只在本机执行，不使用线上账号。
+
+修改摘要顶层字段时，需要同步检查共享服务的 `emberTurn.prepare` 和 `Tests/CoachChecks.cs`。先让服务兼容新旧客户端，再发布新客户端。
+
 ### 验证安装包
 
 在没有安装过焰镜且没有同名快捷方式的独立 Windows 测试账号下，安装 Python 3.10 或更新版本，执行 `python Tests/installer.py work/实际构建目录`。测试会真实安装到临时目录，写入当前用户的应用列表和快捷方式，检查重装、锁定文件保护、启动预览和卸载。测试会拒绝覆盖已有安装。安装程序使用 NSIS 静默参数 `/S`，可选 `/DESKTOP` 创建桌面快捷方式。如需指定安装路径，`/D=完整路径` 必须作为最后一个参数。

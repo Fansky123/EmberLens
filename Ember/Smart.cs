@@ -15,63 +15,63 @@ public partial class MainWindow
     bool autoInFlight;
     string lastDecision="",autoReply="",autoKey="",lastUsage="",pendingPrompt="",autoConsent="";
     DateTime decisionAfter;
-    string ServiceLabel=>useWallet?$"{member.Endpoint} / {ActiveModel}":$"{Coach.Destination(prefs.Endpoint).Host} / {ActiveModel}";
-    string InputKey()=>DecisionKey()+"|"+data.Role.Revision+"|"+string.Join('|',before,after,prefs.Build,prefs.Budget?.ToString(),range.ToString(),focusId.ToString(),wikiId.ToString(),days.ToString(),string.Join(',',materials.OrderBy(x=>x.Key)));
+    string InputKey()=>DecisionKey()+"|"+data.Role.Revision+"|"+string.Join('|',before,after,prefs.Build,prefs.Budget?.ToString(),range.ToString(),focusId.ToString(),questionArticle.ToString(),days.ToString(),string.Join(',',materials.OrderBy(x=>x.Key)));
     string ServiceVersion()=>useWallet?$"{member.Endpoint}|{member.Current?.User.ID}|{member.Current?.Quote}|{ActiveModel}":prefs.Endpoint+"|"+prefs.Model;
     internal string DecisionKey()
     {
         var c=data.Role;
-        return $"{data.LoginGeneration}:{data.Season}:{c.Level}:{c.Trait}:{c.CurrentTrial?.Signature}:"+
+        return $"{data.LoginGeneration}:{data.Season}:{c.Level}:{c.Trait}:{focusSkill}:{c.CurrentTrial?.Signature}:"+
             string.Join(",",c.Skills.OrderBy(p=>p.Key).Select(p=>p.Key+"/"+p.Value))+"|"+
             string.Join(",",data.Gear.OrderBy(p=>p.Key).Select(p=>p.Key+"/"+p.Value.Base))+"|"+
             string.Join(",",c.Talents.OrderBy(p=>p.Key))+"|"+string.Join(",",c.SkillLevels.OrderBy(p=>p.Key))+"|"+
             string.Join(",",c.Swaps.Items.Where(x=>x.Cell!=null&&!x.Recheck).OrderBy(x=>x.Cell).Select(x=>x.Cell+"/"+x.Trial.Signature))+
             $"|{c.Points.Summary}|{report.Deaths}|{data.Runs.LastOrDefault()?.Key}:{data.Current==null}:{data.Offline}:{data.Logging}";
     }
-    bool CheckService()
+    string ServiceIssue()
     {
         if(useWallet)
-        {
-            if(member.Available)return true;
-            Tell("请在个人中心检查平台余额和模型状态。");Page(8);return false;
-        }
+            return member.Available?"":"请在个人中心检查平台余额和模型状态。";
         try
         {
             var uri=Coach.Destination(prefs.Endpoint);
-            if(uri.IsLoopback||sessionKey!="")return true;
-            Tell("请在设置中填写本次使用的 API Key，或在个人中心启用平台模型。");Page(5);
+            if(string.IsNullOrWhiteSpace(prefs.Model))return "请在模型设置中填写模型名称。";
+            return uri.IsLoopback||sessionKey!=""?"":"请在个人中心启用平台模型，或在模型设置中填写本次使用的 API Key。";
         }
-        catch(ArgumentException e){Tell(e.Message);}
-        return false;
+        catch(ArgumentException e){return e.Message;}
     }
-    bool OnlineReady=>prefs.LiveCoach&&autoConsent!=""&&autoConsent==ServiceVersion()&&(!useWallet||member.Available);
-    void StopAuto()
+    bool OnlineReady=>prefs.LiveCoach&&!prefs.ManualAIOnly&&autoConsent!=""&&autoConsent==ServiceVersion()&&(!useWallet||member.Available);
+    void ResetDecision()
     {
-        autoConsent=pendingPrompt=autoKey=autoReply="";
+        pendingPrompt=autoKey=autoReply=lastDecision="";previousTrial=null;
         if(autoInFlight)cancel?.Cancel();
     }
+    void StopAuto(){autoConsent="";ResetDecision();}
     void SetLiveCoach(bool enabled)
     {
         prefs.LiveCoach=enabled;
         StopAuto();Save();
-        if(enabled)OfferOnlineCoach();
+        if(enabled)EnableOnlineCoach();
         UpdateOverlay();
         if(tab==4)Draw();
     }
-    void OfferOnlineCoach()
+    // Explicit service activation and the real-time switch are the user's
+    // controls. Opening a page or restoring an account must not start billing.
+    void EnableOnlineCoach()
     {
-        if(!prefs.LiveCoach||capture||disposed||OnlineReady)return;
-        if(useWallet&&!member.Available)return;
-        if(!useWallet&&sessionKey=="")
-        {
-            try{if(!Coach.Destination(prefs.Endpoint).IsLoopback)return;}
-            catch(ArgumentException){return;}
-        }
-        string service=ServiceVersion();
-        string terms=useWallet?member.Current!.PriceHint:"服务商可能按使用量收费。";
-        if(MessageBox.Show(this,$"允许实时教练在本次运行中自动调用 {ServiceLabel} 吗？\n{terms}\n仅在成长、装备、死亡或刷图状态变化时发送摘要。最多每分钟一次，不限总次数。不会自动发送截图、原日志或手填装备词条。\n取消后仍可使用本地教练与手动问答。","确认在线分析与计费",
-            MessageBoxButton.OKCancel,MessageBoxImage.Question)!=MessageBoxResult.OK||service!=ServiceVersion()||!prefs.LiveCoach)return;
-        autoConsent=service;lastDecision=DecisionKey();previousTrial=data.Role.CurrentTrial?.Signature;
+        if(!prefs.LiveCoach||prefs.ManualAIOnly||disposed||OnlineReady||ServiceIssue()!="")return;
+        autoConsent=ServiceVersion();lastDecision=DecisionKey();previousTrial=data.Role.CurrentTrial?.Signature;
+    }
+    CheckBox ManualOnlyOption(bool wallet)
+    {
+        var box=new CheckBox{Content="仅手动提问时使用在线模型",IsChecked=prefs.ManualAIOnly,
+            VerticalContentAlignment=VerticalAlignment.Center,Foreground=ColorOf(White)};
+        box.Click+=(_,_)=>{
+            prefs.ManualAIOnly=box.IsChecked==true;
+            if(prefs.ManualAIOnly)StopAuto();
+            else if(wallet==useWallet)EnableOnlineCoach();
+            Save();UpdateOverlay();
+        };
+        return box;
     }
     StackPanel AutoControls()
     {
@@ -81,9 +81,9 @@ public partial class MainWindow
         System.Windows.Automation.AutomationProperties.SetName(toggle,"实时教练");
         toggle.Click+=(_,_)=>SetLiveCoach(toggle.IsChecked==true);
         string status=!enabled?"已关闭":OnlineReady?"本地 + 在线":"本地 · 免费";
-        string note=!enabled?"自动建议已关闭。天赋点、技能和换装提醒仍独立显示。":
+        string note=!enabled?(prefs.ManualAIOnly||ServiceIssue()!=""?"自动建议已关闭。天赋点、技能和换装提醒仍独立显示。":"开启后将按变化发送摘要，每分钟最多一次，按模型用量计费。"):
             OnlineReady?$"本机即时分析，在线按变化补充建议。每分钟最多一次，按用量计费。本次已调用 {gate.Sent} 次。":
-                "跟随日志在悬浮窗提示怎么变强、何时换装和下一张刷哪。不限次数，在线模型需授权后才会调用。";
+                "跟随日志在悬浮窗提示怎么变强、何时换装和下一张刷哪。当前只在本机分析，不限次数。";
         var group=V(Cols([1,0],Row(Title("实时教练"),Badge(status,enabled).Gap(12)),toggle),
             WrapText(note).Gap(top:5));
         if(enabled&&autoReply!=""&&autoKey==DecisionKey())group.Put(WrapText(autoReply,White).Gap(top:8));
@@ -92,7 +92,7 @@ public partial class MainWindow
     string? previousTrial;
     void ProcessDecisions()
     {
-        if(disposed||loading||sample||file==null||file.Pending||data.Busy||!prefs.LiveCoach)return;
+        if(capture||disposed||loading||sample||file==null||file.Pending||data.Busy||!prefs.LiveCoach)return;
         if(data.Offline||data.Logging==false)
         {
             pendingPrompt=autoReply=autoKey="";
@@ -126,7 +126,7 @@ public partial class MainWindow
         var source=new CancellationTokenSource();
         string service=ServiceVersion();
         bool Valid()=>!disposed&&rev==requestId&&current==data&&service==ServiceVersion()&&signature==DecisionKey()&&
-            (automatic?prefs.LiveCoach&&autoConsent==service&&!source.IsCancellationRequested:prompt==question&&picture==image&&inputKey==InputKey());
+            (automatic?prefs.LiveCoach&&!prefs.ManualAIOnly&&autoConsent==service&&!source.IsCancellationRequested:prompt==question&&picture==image&&inputKey==InputKey());
         cancel=source;autoInFlight=automatic;
         if(tab==4)Draw();
         string answer="";

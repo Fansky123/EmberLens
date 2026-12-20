@@ -48,7 +48,7 @@ public partial class MainWindow
                 if(through is Forms.ToolStripMenuItem item)item.ShortcutKeyDisplayString=OverlayShortcut?.Replace(" ","")??"";
                 through.Visible=fold.Visible=overlay!=null;
                 fold.Text=prefs.Folded?"展开悬浮窗":"收起悬浮窗";
-                stop.Text=prefs.LiveCoach?"关闭实时教练":"开启实时教练";
+                stop.Text=prefs.LiveCoach?"关闭实时教练":prefs.ManualAIOnly||ServiceIssue()!=""?"开启实时教练":"开启实时教练（含在线计费）";
             };
             notification=new Forms.NotifyIcon{Icon=notificationIcon,ContextMenuStrip=commands,Text="焰镜 · 点击打开，右键显示菜单",Visible=true};
             notification.MouseClick+=(_,e)=>{if(e.Button==Forms.MouseButtons.Left)Dispatcher.InvokeAsync(RestoreMain);};

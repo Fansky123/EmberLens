@@ -143,6 +143,7 @@ string result=await Coach.Ask(Coach.Destination("http://127.0.0.1:2345/v1"),"mod
 Check(result=="建议示例","manual AI request and reply");
 ProgressionChecks.CheckAll(Check);
 LiveChecks.CheckAll(Check);
+CoachChecks.Check(Check);
 Coverage.CheckAll(Check);
 await Presentation.Check(Check);
 Console.WriteLine($"{total} checks passed");

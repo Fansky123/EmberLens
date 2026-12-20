@@ -49,8 +49,17 @@ func TestDesktopEndToEnd(t *testing.T) {
 					return nil, e
 				}
 				count.Add(1)
-				if v.Model != model || !strings.Contains(v.Input, "如何选择冰冷法术装备") || !strings.Contains(v.Input, "冰锥术") || strings.Contains(v.Input, "开荒测试员") || strings.Contains(v.Input, "Quote") {
+				if v.Model != model || !strings.Contains(v.Input, "冰锥术") || strings.Contains(v.Input, "开荒测试员") || strings.Contains(v.Input, "Quote") || strings.Contains(v.Input, "RequestID") {
 					t.Error("unexpected model or account data")
+				}
+				parts := []string{"如何选择冰冷法术装备", "技能连接", "背包提升"}
+				if tier == "premium" {
+					parts = []string{"请结合百科「投射物分裂」", "Projectile_Split", "冰锥术 Lv.5", "上次游戏", "本次已升级", "尚未读取属性"}
+				}
+				for _, part := range parts {
+					if !strings.Contains(v.Input, part) {
+						t.Errorf("missing question context %q", part)
+					}
 				}
 				b, _ := json.Marshal(data{"output_text": response, "usage": data{"input_tokens": 1000, "input_tokens_details": data{"cached_tokens": 200}, "output_tokens": 100, "total_tokens": 1100}})
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(b)))}, nil

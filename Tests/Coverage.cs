@@ -13,9 +13,10 @@ static class Coverage
         await m.SelectModel(tier);
         var profile=m.Current!;
         if(profile.User.Choice!=tier)throw new Exception("model");
-        var sample=Preview.Build();
-        using var context=JsonDocument.Parse(Coach.Context(sample,true,"","",""));
-        var req=new {Snapshot=context.RootElement,Question="如何选择冰冷法术装备？"};
+        var sample=tier=="standard"?Preview.Build():CoachChecks.UpgradeOnly();
+        using var context=JsonDocument.Parse(Coach.Context(sample,tier=="standard","","","",article:tier=="premium"?7406:0));
+        if(!CoachChecks.Compatible(context.RootElement))throw new Exception("shared API fields or size");
+        var req=new {Snapshot=context.RootElement,Question=tier=="premium"?CoachChecks.WikiQuestion:"如何选择冰冷法术装备？"};
         var id=Guid.NewGuid().ToString("N");
         var answer=await m.Ask(req,default,id);
         var bill=m.LastBill!;

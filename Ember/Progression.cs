@@ -63,17 +63,21 @@ public sealed class GrowthPlan
         if(tags.Any(t=>t is "辅助" or "光环" or "位移" or "回复" or "灵药" or "诅咒" or "防护" or "激发" or "触发"))return false;
         return tags.Any(t=>t is "法术" or "攻击" or "召唤" or "哨卫" or "持续" or "近战" or "投射物");
     }
+    internal static Socket[] Outputs(Character c,Socket[] layout)
+    {
+        var equipped=c.Layout().Select(x=>x.Id).ToHashSet();
+        return layout.Concat(c.Leveled.Where(id=>!c.SlotsReset&&!layout.Any(x=>x.Id==id)).Select(id=>new Socket(0,id,[])))
+            .Where(s=>IsOutput(s.Id)).DistinctBy(s=>s.Id)
+            .OrderByDescending(x=>equipped.Contains(x.Id)).ThenByDescending(x=>c.Leveled.Contains(x.Id)).ThenBy(x=>x.Slot==0).ToArray();
+    }
     public GrowthPlan(LogReader d,int deaths,GrowthGoal goal=GrowthGoal.Balanced,int selected=0)
     {
         var c=d.Role;
         var layout=c.PlanningLayout().ToArray();
-        var equipped=c.Layout().Select(x=>x.Id).ToHashSet();
-        Choices=layout.Concat(c.Leveled.Where(id=>!c.SlotsReset&&!layout.Any(x=>x.Id==id)).Select(id=>new Socket(0,id,[])))
-            .Where(s=>IsOutput(s.Id)).DistinctBy(s=>s.Id)
-            .OrderByDescending(x=>equipped.Contains(x.Id)).ThenByDescending(x=>c.Leveled.Contains(x.Id)).ThenBy(x=>x.Slot==0).ToArray();
+        Choices=Outputs(c,layout);
         Main=Choices.FirstOrDefault(s=>s.Id==selected)??Choices.FirstOrDefault();
         MainName=Main==null?"主技能尚未同步":d.Prices.Name(Main.Id);
-        Reference=Main!=null&&(!equipped.Contains(Main.Id)||Main.Links.Any(id=>!c.Skills.ContainsValue(id)));
+        Reference=Main!=null&&(!c.Layout().Any(x=>x.Id==Main.Id)||Main.Links.Any(id=>!c.Skills.ContainsValue(id)));
         Source=Main==null?(d.Logging==false?"游戏日志已关闭":d.Offline?"上次游戏已结束":d.Logging==true?"日志已连接 · 缺少技能栏记录":"尚未读到技能栏"):
             Main.Slot==0?"本次升级记录 · 技能槽待核对":
             Reference?(c.Leveled.Contains(Main.Id)?"本次升级记录 · 连接参考上次":"同角色上次技能栏 · 待核对"):"本次技能栏";
