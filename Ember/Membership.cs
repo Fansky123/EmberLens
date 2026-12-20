@@ -70,6 +70,7 @@ sealed class Membership:IDisposable {
   if(route!=CoachRoute&&route!=AnalyzeRoute)timeout.CancelAfter(TimeSpan.FromSeconds(10));
   try{
    using var req=new HttpRequestMessage(body==null?HttpMethod.Get:HttpMethod.Post,Endpoint+"/api/"+route);
+   req.Headers.Add("X-Game-Assistant","ember");
    if(token!="")req.Headers.Authorization=new("Bearer",token);
    if(body!=null)req.Content=JsonContent.Create(body,options:new JsonSerializerOptions{Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping});
    using var resp=await http.SendAsync(req,timeout.Token);
