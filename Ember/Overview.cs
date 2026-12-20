@@ -43,7 +43,8 @@ public partial class MainWindow
               Row(T(Num(report.EstimatedNet),42,report.Net>=0?Orange:Red,true,true),T("初火源质",14,Orange,true).Gap(10,10)).Gap(top:6),
               Row(Metric("图内火 / 时",Num(report.Hourly),Mint),Metric("总消耗 / 火",Num(report.Expense)),Metric("地图数量",report.Maps.Length+" 张"),Metric("图内用时",Duration(report.Seconds))).Gap(top:16));
         }
-        var banner=Panel(hero,24);banner.Background=new ImageBrush(Art("rift.png")){Stretch=Stretch.Fill};
+        var banner=Panel(Cols([1,0],hero,LaunchActions()),24);
+        banner.Background=new ImageBrush(Art("rift.png")){Stretch=Stretch.Fill};
         banner.Height=212;
         Body.Put(banner);
         if(data.Role.Level>0||data.Gear.Count>0)

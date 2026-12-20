@@ -24,6 +24,7 @@ void Check(bool ok,string title)
     Console.WriteLine("PASS "+ title);total++;
 }
 
+LaunchChecks.Run(Check);
 var data=new LogReader();
 data.Prices.Advance(new DateTime(2026,12,18,13,2,0,DateTimeKind.Utc));
 void Log(params string[] msgs){foreach(var s in msgs)data.Read(s);}

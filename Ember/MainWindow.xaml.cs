@@ -60,6 +60,7 @@ public partial class MainWindow:Window
             minimizeButton,Tool("最大化 / 还原","\uE922",Maximize),closeButton);
         Bottom.Put(Btn("退出示例",EndDemo,false,"",true),Btn("选择日志",SelectLog,false,"\uE8E5",true),Btn("导出 CSV",Export,false,"\uE896",true));
         timer.Tick+=(_,_)=>Tick();
+        Activated+=(_,_)=>{if(!capture&&tab==0)RefreshGame(true);};
         Closed+=(_,_)=>{disposed=true;ClearTray();PersistRuns();StopAuto();stopFeed.Cancel();member.Dispose();PersistPrices();timer.Stop();cancel?.Cancel();overlay?.Close();};
         Loaded+=(_,_)=>{
             if(capture||started)return;
@@ -128,6 +129,7 @@ public partial class MainWindow:Window
     }
     void Tick()
     {
+        if(tab==0&&IsVisible&&WindowState!=WindowState.Minimized)RefreshGame();
         CycleSwaps();
         if(loading||sample)return;
         SyncPrices();

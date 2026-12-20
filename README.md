@@ -2,17 +2,19 @@
 
 《火炬之光：无限》的开源 Windows 助手。自动采集行情、统计每张地图的净收益和时薪，提供换装提醒、天赋路线和技能升级顺序。可以离线使用本地教练，也可以接入自己的 AI 模型。
 
-[下载安装版 EXE](https://github.com/Fansky123/EmberLens/releases/download/v0.3.3/EmberLens-0.3.3-Setup-x64.exe) · [下载免安装版 ZIP](https://github.com/Fansky123/EmberLens/releases/download/v0.3.3/EmberLens-0.3.3-win-x64.zip) · [SHA-256 校验](https://tavern.fanapi.cc/ember/downloads/SHA256SUMS.txt) · [焰镜官网](https://tavern.fanapi.cc/ember/) · [自建服务](docs/source.md)
+[下载安装版 EXE](https://github.com/Fansky123/EmberLens/releases/download/v0.3.4/EmberLens-0.3.4-Setup-x64.exe) · [下载免安装版 ZIP](https://github.com/Fansky123/EmberLens/releases/download/v0.3.4/EmberLens-0.3.4-win-x64.zip) · [SHA-256 校验](https://tavern.fanapi.cc/ember/downloads/SHA256SUMS.txt) · [焰镜官网](https://tavern.fanapi.cc/ember/) · [自建服务](docs/source.md)
 
 ![焰镜总览，示例数据展示每张地图的净收益、掉落构成及刷图建议](docs/demo/overview.png)
 
 两个版本均支持 Windows 10 / 11 x64，内含 .NET 10 运行时，暂未签名。焰镜只读本机游戏日志，不读取进程内存、不抓包、不控制战斗或交易。
 
-- **安装版**　运行 `EmberLens-0.3.3-Setup-x64.exe`，按中文向导安装。默认为当前用户安装到 `%LOCALAPPDATA%\Programs\EmberLens`，可选其他空目录。开始菜单会创建「焰镜」入口，桌面快捷方式可选。
+- **安装版**　运行 `EmberLens-0.3.4-Setup-x64.exe`，按中文向导安装。默认为当前用户安装到 `%LOCALAPPDATA%\Programs\EmberLens`，可选其他空目录。开始菜单会创建「焰镜」入口，桌面快捷方式可选。
 - **免安装版**　完整解压 ZIP 后运行 `EmberLens.exe`。
 - **升级和卸载**　先右键系统托盘图标，选择「退出焰镜」。安装版可在原目录覆盖更新。从免安装版切换时，请选新的空目录。两个版本沿用当前用户的设置和历史数据。通过 Windows 设置中的应用列表卸载「焰镜」，会保留 `%LOCALAPPDATA%\EmberLens` 下的个人数据。
 
 ## 首次使用
+
+在「总览」点「启动游戏」，通过 TapTap PC 启动《火炬之光：无限》国服。要先登录或更新，点「打开 TapTap」。游戏已经运行时，按钮变为「切回游戏」。右键系统托盘图标也有这两个入口。无需先登录焰镜或选择日志，助手不会自动登录或选择角色。
 
 1. 先选择角色进入游戏，再在设置中开启本地日志。焰镜会查找 UE_game.log。未识别时，在右上角设置里选择游戏目录，或从 TorchLight/Saved/Logs 选择文件。无需上传日志。
 2. 查看「我的角色」。进入游戏背包，按 B → 信息 → 伤害、生存、其他，分别刷新属性。上次登录的面板单独标注，不会混入本次建议。换装后请重新打开相应分页。

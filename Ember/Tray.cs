@@ -29,6 +29,9 @@ public partial class MainWindow
             Forms.ToolStripItem Command(string caption,Action click)
                 =>commands.Items.Add(caption,null,(_,_)=>Dispatcher.InvokeAsync(()=>{if(!disposed)click();}));
             Command("打开焰镜",RestoreMain);
+            var play=Command("启动火炬之光：无限",OpenGame);
+            Command("打开 TapTap",OpenPlatform);
+            commands.Items.Add(new Forms.ToolStripSeparator());
             var floatItem=Command("打开悬浮窗",ToggleOverlay);
             var through=Command("启用鼠标穿透",()=>SetClickThrough(!ClickThrough));
             var fold=Command("收起悬浮窗",ToggleFolded);
@@ -43,6 +46,9 @@ public partial class MainWindow
             commands.Items.Add(new Forms.ToolStripSeparator());
             Command("退出焰镜",Quit);
             commands.Opening+=(_,_)=>{
+                RefreshGame(true);
+                play.Text=launcher.State switch{GameState.Running=>"切回火炬之光：无限",GameState.Starting=>"游戏启动中…",_=>"启动火炬之光：无限"};
+                play.Enabled=launcher.State!=GameState.Starting;
                 floatItem.Text=overlay==null?"打开悬浮窗":"关闭悬浮窗";
                 through.Text=ClickThrough?"解除鼠标穿透":"启用鼠标穿透";
                 if(through is Forms.ToolStripMenuItem item)item.ShortcutKeyDisplayString=OverlayShortcut?.Replace(" ","")??"";

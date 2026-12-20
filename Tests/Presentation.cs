@@ -26,6 +26,8 @@ static class Presentation
                     try
                     {
                         var view=new MainWindow(true);
+                        var launchIds=Find<Button>(view).Select(System.Windows.Automation.AutomationProperties.GetAutomationId).ToArray();
+                        check(launchIds.Count(x=>x=="LaunchButton")==1&&launchIds.Count(x=>x=="PlatformButton")==1,"game and platform on dashboard");
                         string Hints()=>string.Join(" ",Find<TextBlock>(view.OverlayView()).Select(t=>t.Text));
                         var hints=Hints();
                         check(hints.Contains("建议更换")&&hints.Contains("天赋")&&hints.Contains("技能")&&view.prefs.OverlayClickThrough,"passive overlay shows upgrades and both growth suggestions");
