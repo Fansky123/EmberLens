@@ -38,6 +38,8 @@ public partial class MainWindow
             commands.Items.Add(new Forms.ToolStripSeparator());
             Command("装备鉴定",()=>OpenAt(3));
             Command("加点助手",()=>OpenAt(9));
+            Command("成长规划",()=>OpenAt(10));
+            Command("搬砖日报",()=>{RestoreMain();ShowDay();});
             Command("刷图统计",()=>OpenAt(1));
             Command("交易行情",()=>OpenAt(2));
             Command("个人中心",()=>OpenAt(8));

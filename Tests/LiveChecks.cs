@@ -151,6 +151,7 @@ static class LiveChecks
         check(Now().Stage=="刷图收益"&&Now().Action.Contains("90 火/时"),"exclude partial maps and remove peak before recommending farm");
         Add(1000,1,false,999999);
         check(!Now().Action.Contains("火/时")&&!Now().Farm.Contains("火/时"),"unknown prices suspend the route comparison");
+        check(Now().Action.Contains("核价")&&!Now().Action.Contains("净得"),"latest missing prices never reuse the previous map profit");
         d.Runs.Last().Deaths=1;
         check(Now().Stage=="先保命","new deaths take priority over farming");
         var settings=JsonSerializer.Deserialize<Settings>("{}")!;

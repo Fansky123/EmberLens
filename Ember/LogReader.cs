@@ -25,6 +25,8 @@ public sealed class LogReader
     Dictionary<int,Piece> snapshotGear=[];
     public int Pickups {get;private set;}
     public int Rewards {get;private set;}
+    readonly Queue<DropEvent> recentDrops=[];
+    public IEnumerable<DropEvent> Drops=>recentDrops;
     public bool Busy=>gear!=null||proto!="";
     static string MapName(string name)=>name switch {
         "XZ_YuJinZhiXi200"=>"余烬之息","SD_YuanGuTongDao201"=>"远古通道","SD_ShangGuZhanChang301"=>"上古战场",
@@ -131,6 +133,8 @@ public sealed class LogReader
                 bool pickup=proto is "PickItem" or "PickItems";
                 if(pickup){Pickups++;run.Pickups++;}else Rewards++;
                 Add(run.Gains,id,delta);Revision++;
+                recentDrops.Enqueue(new(Clock,id,delta,pickup));
+                if(recentDrops.Count>128)recentDrops.Dequeue();
             }
             else Incomplete++;
         }
@@ -142,12 +146,17 @@ public sealed class LogReader
         // A menu can stay open for hours with no gameplay. Do not archive a
         // speculative, empty scene as a farm run when the player leaves it.
         if(r.Partial&&r.Gains.Count==0&&r.Costs.Count==0&&r.Deaths==0)Runs.RemoveAt(Runs.Count-1);
-        else r.Closed=true;
+        else
+        {
+            r.Closed=true;
+            r.Hero=Role.Hero;r.Trait=Role.Trait;
+            r.MainSkill=Coach.Primary(Role,0) is {Slot:>0} skill?skill.Id:0;
+        }
         Revision++;
     }
     public void Split()
     {
-        End();Runs.Clear();nextCost.Clear();prevArea="";Revision++;
+        End();Runs.Clear();recentDrops.Clear();nextCost.Clear();prevArea="";Revision++;
     }
     void Zone(string name,bool town,string zone,bool partial=false)
     {
@@ -168,6 +177,7 @@ public sealed class LogReader
             first.Map==MapName(level)&&(Clock-first.Start).TotalSeconds is >=0 and <10;
         if(!initial){End();prevArea="";level="";session=Clock;InTown=false;}
         typedMap=false;joining=false;proto="";Offline=false;LoginGeneration++;
+        recentDrops.Clear();
         if(Stats.Count>0)PreviousStats=Stats;
         Stats=new();Role=new();snapshotGear.Clear();SnapshotOwner=0;HasSnapshot=false;
         slots.Clear();Gear.Clear();nextCost.Clear();exchange.Clear();
@@ -325,7 +335,12 @@ public sealed class LogReader
                 Change(Number(v[2].Value),Number(v[3].Value),Number(v[4].Value),v[1].Value.StartsWith("Remove")?0:Number(v[5].Value),v[1].Value is "InitBagData" or "AddEquipItem",true);
         }
         if(proto!=""&&++blockLines>5000){proto="";Incomplete++;}
-        if(s.Contains("GetDeathDesc")&&s.Contains("KilledSkill:")&&Current is {} live){live.Deaths++;Revision++;}
+        if(s.Contains("GetDeathDesc")&&s.Contains("KilledSkill:")&&Current is {} live)
+        {
+            live.Deaths++;Revision++;
+            if(live.Falls.Count==12)live.Falls.RemoveAt(0);
+            live.Falls.Add(Fall.Capture(Stats,Clock));
+        }
         if(s.Contains("RoleAttrMgr@")&&Stats.Push(s,Clock)){Records++;Revision++;}
     }
 }

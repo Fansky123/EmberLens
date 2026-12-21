@@ -2,13 +2,13 @@
 
 《火炬之光：无限》的开源 Windows 助手。自动采集行情、统计每张地图的净收益和时薪，提供换装提醒、天赋路线和技能升级顺序。可以离线使用本地教练，也可以接入自己的 AI 模型。
 
-[下载安装版 EXE](https://github.com/Fansky123/EmberLens/releases/download/v0.3.4/EmberLens-0.3.4-Setup-x64.exe) · [下载免安装版 ZIP](https://github.com/Fansky123/EmberLens/releases/download/v0.3.4/EmberLens-0.3.4-win-x64.zip) · [SHA-256 校验](https://tavern.fanapi.cc/ember/downloads/SHA256SUMS.txt) · [焰镜官网](https://tavern.fanapi.cc/ember/) · [自建服务](docs/source.md)
+[下载安装版 EXE](https://github.com/Fansky123/EmberLens/releases/download/v0.4.0/EmberLens-0.4.0-Setup-x64.exe) · [下载免安装版 ZIP](https://github.com/Fansky123/EmberLens/releases/download/v0.4.0/EmberLens-0.4.0-win-x64.zip) · [SHA-256 校验](https://tavern.fanapi.cc/ember/downloads/SHA256SUMS.txt) · [焰镜官网](https://tavern.fanapi.cc/ember/) · [自建服务](docs/source.md)
 
 ![焰镜总览，示例数据展示每张地图的净收益、掉落构成及刷图建议](docs/demo/overview.png)
 
 两个版本均支持 Windows 10 / 11 x64，内含 .NET 10 运行时，暂未签名。焰镜只读本机游戏日志，不读取进程内存、不抓包、不控制战斗或交易。
 
-- **安装版**　运行 `EmberLens-0.3.4-Setup-x64.exe`，按中文向导安装。默认为当前用户安装到 `%LOCALAPPDATA%\Programs\EmberLens`，可选其他空目录。开始菜单会创建「焰镜」入口，桌面快捷方式可选。
+- **安装版**　运行 `EmberLens-0.4.0-Setup-x64.exe`，按中文向导安装。默认为当前用户安装到 `%LOCALAPPDATA%\Programs\EmberLens`，可选其他空目录。开始菜单会创建「焰镜」入口，桌面快捷方式可选。
 - **免安装版**　完整解压 ZIP 后运行 `EmberLens.exe`。
 - **升级和卸载**　先右键系统托盘图标，选择「退出焰镜」。安装版可在原目录覆盖更新。从免安装版切换时，请选新的空目录。两个版本沿用当前用户的设置和历史数据。通过 Windows 设置中的应用列表卸载「焰镜」，会保留 `%LOCALAPPDATA%\EmberLens` 下的个人数据。
 
@@ -41,6 +41,17 @@
 ![天赋助手示例，显示知识之神已投入点数与下一点的位置](docs/demo/talents.png)
 
 ![技能加点示例，显示主输出升级顺序和可试的辅助](docs/demo/skills.png)
+
+## 从开荒到搬砖
+
+- 打开「总览 → 成长规划」，切换均衡、清图、攻坚或生存目标。按顺序检查主输出、辅助、天赋和装备，最后用三张同图对照。点「让 AI 细化路线」可先查看问题，点击发送才会提交。
+- 「换装性价比」优先展示背包里的免费提升。只有同名传奇预览且有有效报价，才比较每火能换来多少面板增幅。报价不代表相同词缀能以该价成交，预算可在设置里修改。
+- 在「刷图统计 → 搬砖日报」按开图日核对掉落、成本、预计手续费、图内时薪和前一天的变化。跨午夜按本地开图日期计算。未结算、部分记录或缺价的图单列。历史收益按当前有效报价重算。
+- 下一图建议取本次最近 90 张有效记录，每图最多取 12 张。至少 3 张完整计价，剔除净收益最高的一张后按总用时计算时薪，并结合零死亡比例和单图平均开销排序。样本不足时先提示需要补齐的条件。
+- 悬浮窗默认突出最近 30 秒价值至少 5 火的拾取和奖励，按单次新增数量估价。设置中可改阈值，填 0 关闭。死亡复盘只展示死亡前已读到的生存面板，无法从面板反推出致死伤害来源。
+- 「成长规划 → 教练记忆」默认在本机汇总同赛季、同英雄特性和主技能的最近 60 张完整记录，至少 3 张起算。同流派的不同角色会合并。可关闭或从现在重新统计，不删除账本。仅在勾选分享后，手动提问才会附上习惯摘要。
+
+![成长规划、下一张地图和死亡复盘示例](docs/demo/roadmap.png)
 
 ## 使用入口
 

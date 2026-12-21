@@ -33,6 +33,12 @@ static class Presentation
                         check(hints.Contains("建议更换")&&hints.Contains("天赋")&&hints.Contains("技能")&&view.prefs.OverlayClickThrough,"passive overlay shows upgrades and both growth suggestions");
                         check(hints.Contains("建议更换 2 件")&&hints.Contains("斥候紧身衣")&&hints.Contains("抄写员护手")&&hints.Contains("2 个技能可升级"),
                             "more than one item and both kinds of upgrade notice remain in the overlay");
+                        string PageText()=>string.Join(" ",Find<TextBlock>(view).Select(t=>t.Text));
+                        view.Page(10);
+                        check(PageText().Contains("从开荒到成型")&&PageText().Contains("换装性价比")&&PageText().Contains("死亡复盘")&&PageText().Contains("教练记忆"),"roadmap includes upgrades, death review and local habits");
+                        var daily=Find<Button>(view).Single(b=>b.Content?.ToString()=="看日报");
+                        daily.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        check(PageText().Contains("搬砖日报")&&PageText().Contains("本次路线建议")&&PageText().Contains("去最高时薪"),"daily route and income report accessible from roadmap");
                         view.Page(4);
                         var liveSwitch=Find<System.Windows.Controls.Primitives.ToggleButton>(view).Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="实时教练");
                         check(liveSwitch.IsChecked==true&&!Find<Button>(view).Any(b=>b.Content?.ToString() is "开启自动教练" or "开启自动鉴定"),"one enabled real-time switch replaces the two buttons");

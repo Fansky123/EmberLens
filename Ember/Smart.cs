@@ -15,7 +15,7 @@ public partial class MainWindow
     bool autoInFlight;
     string lastDecision="",autoReply="",autoKey="",lastUsage="",pendingPrompt="",autoConsent="";
     DateTime decisionAfter;
-    string InputKey()=>DecisionKey()+"|"+data.Role.Revision+"|"+string.Join('|',before,after,prefs.Build,prefs.Budget?.ToString(),range.ToString(),focusId.ToString(),questionArticle.ToString(),days.ToString(),string.Join(',',materials.OrderBy(x=>x.Key)));
+    string InputKey()=>DecisionKey()+"|"+data.Role.Revision+"|"+string.Join('|',before,after,prefs.Build,prefs.Budget?.ToString(),prefs.UseHistory.ToString(),prefs.ShareHistory.ToString(),prefs.ForgetBefore.Ticks.ToString(),range.ToString(),focusId.ToString(),questionArticle.ToString(),days.ToString(),string.Join(',',materials.OrderBy(x=>x.Key)));
     string ServiceVersion()=>useWallet?$"{member.Endpoint}|{member.Current?.User.ID}|{member.Current?.Quote}|{ActiveModel}":prefs.Endpoint+"|"+prefs.Model;
     internal string DecisionKey()
     {
@@ -214,6 +214,13 @@ public partial class MainWindow
             var line=T(c.Points.Summary,13,Mint,true);
             contents.Put((passive?(FrameworkElement)line:LineButton(line,()=>{growthSkills=!c.Points.Talent&&!c.Points.Bonus;Main(9);})).Gap(top:7));
         }
+        var drops=Valuable();
+        if(drops.Length>0)
+        {
+            alertExpires=drops.Min(x=>x.At).AddSeconds(30);
+            foreach(var item in drops.Take(prefs.Folded?1:3))
+                contents.Put(T("★  "+item.Display(book),13,Orange,true).Gap(top:5));
+        }
         if(swaps.Length>0)contents.Put(swapRows.Gap(top:8));
         if(prefs.Folded)
         {
@@ -247,7 +254,7 @@ public partial class MainWindow
             }
             if(prefs.LiveCoach)
             {
-                var advice=LiveAdvice.For(data,report,Growth(),swaps,prefs.ShowGrowth);
+                var advice=LiveAdvice.For(data,report,Growth(),swaps,prefs.ShowGrowth,prefs.Budget);
                 bool online=OnlineReady&&autoKey==DecisionKey()&&autoReply!="";
                 string role=GrowthHeading();
                 var heading=T((c.Level>0?$"Lv.{c.Level}  ·  ":"")+(online?"AI 建议":advice.Stage)+"    "+role,13,Orange,true);

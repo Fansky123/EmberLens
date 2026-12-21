@@ -24,7 +24,7 @@ public partial class MainWindow
     void RedrawPrices()
     {
         RecordQuotes();
-        if(tab is 0 or 1 or 3 or 7)Draw();
+        if(tab is 0 or 1 or 3 or 7 or 10)Draw();
         else{RefreshReport();refreshPrices?.Invoke();}
     }
     async void SyncPrices(bool force=false)

@@ -47,7 +47,7 @@ call(exe,["--preview",path.join(stamp,"demo")]);
 for(let page=0;page<=9;page++)for(const variant of ["page-","small-"])
     assert(fs.statSync(path.join(stamp,"demo",variant+page+".png")).size>5000);
 
-for(const screen of ["growth","growth-small","overlay","folded","editable"])
+for(const screen of ["growth","growth-small","roadmap","roadmap-small","daily","daily-small","overlay","folded","editable"])
     assert(fs.statSync(path.join(stamp,"demo",screen+".png")).size>1500);
 const docs=["LICENSE","NOTICE.txt","README.md"];
 for(const src of docs)copy(path.join(root,src),path.join(app,src));

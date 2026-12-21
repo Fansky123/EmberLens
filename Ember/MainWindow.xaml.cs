@@ -11,7 +11,7 @@ public partial class MainWindow:Window
 {
     internal readonly Settings prefs;
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(900)};
-    readonly string[] sections=["总览","刷图统计","交易行情","装备鉴定","AI 教练","设置","我的角色","游戏百科","个人中心","加点助手"];
+    readonly string[] sections=["总览","刷图统计","交易行情","装备鉴定","AI 教练","设置","我的角色","游戏百科","个人中心","加点助手","成长规划"];
     readonly Archive archive=new(Settings.Home);
     readonly Tape tape=new(Settings.Home);
     readonly bool capture;
@@ -99,6 +99,7 @@ public partial class MainWindow:Window
     }
     void ClearContext()
     {
+        reportDay=null;alertExpires=default;
         cancel?.Cancel();reply="";image=null;question="";before="";after="";comparison="";selection=-1;
         filter="";pricePage=0;priceScope=0;focusId=0;
         statFilter="";pastStats=false;materials.Clear();range=0;statsView=0;wikiQuery="";wikiId=0;
@@ -131,6 +132,7 @@ public partial class MainWindow:Window
     {
         if(tab==0&&IsVisible&&WindowState!=WindowState.Minimized)RefreshGame();
         CycleSwaps();
+        if(alertExpires!=default&&DateTime.UtcNow>alertExpires){alertExpires=default;UpdateOverlay();}
         if(loading||sample)return;
         SyncPrices();
         if(file==null){if(++scan%15==0&&tab==0)Search(false);return;}
@@ -154,7 +156,7 @@ public partial class MainWindow:Window
                     NotifyGear(upgrade);
                 if(replaced||hadBacklog!=file.Pending||data.Revision!=old||data.Current!=null&&time!=data.Clock)
                 {
-                    if(tab==0||tab==1||replaced||login!=data.LoginGeneration||role!=data.Role.Revision&&(tab is 3 or 6 or 9)||tab==9&&report.Deaths!=data.Runs.Sum(x=>x.Deaths))Draw();
+                    if(tab==0||tab==1||tab==10&&data.Revision!=old||replaced||login!=data.LoginGeneration||role!=data.Role.Revision&&(tab is 3 or 6 or 9)||tab==9&&report.Deaths!=data.Runs.Sum(x=>x.Deaths))Draw();
                     else {RefreshReport();if(tab==2&&data.Revision!=old)refreshPrices?.Invoke();if(tab==6&&data.Revision!=old)refreshStats?.Invoke();if(tab==4)refreshGuide?.Invoke();}
                 }
                 RefreshStatus();
@@ -227,7 +229,8 @@ public partial class MainWindow:Window
         foreach(int i in new[]{0,6,9,4,3,1,2,7})
         {
             int t=i;var btn=Btn(sections[i],()=>Page(t),false,"",true);
-            btn.Background=ColorOf(t==tab?"#3D2C28":"#161B2A");btn.Foreground=ColorOf(t==tab?Orange:Muted);
+            bool on=t==tab||t==9&&tab==10;
+            btn.Background=ColorOf(on?"#3D2C28":"#161B2A");btn.Foreground=ColorOf(on?Orange:Muted);
             btn.Padding=new(8,9,8,9);btn.FontSize=13;
             Navigation.Put(btn.Gap(right:2));
         }
@@ -256,6 +259,7 @@ public partial class MainWindow:Window
             case 7:Wiki();break;
             case 8:Account();break;
             case 9:GrowthPage();break;
+            case 10:RoadmapPage();break;
         }
     }
 }

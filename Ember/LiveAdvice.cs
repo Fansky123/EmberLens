@@ -4,7 +4,7 @@ namespace Ember;
 // Keep incomplete runs and unknown prices out of profit comparisons.
 public sealed record LiveAdvice(string Stage,string Action,string Farm)
 {
-    public static LiveAdvice For(LogReader d,Report report,GrowthPlan g,IReadOnlyList<Swap> swaps,bool growth=true)
+    public static LiveAdvice For(LogReader d,Report report,GrowthPlan g,IReadOnlyList<Swap> swaps,bool growth=true,decimal? budget=null)
     {
         var c=d.Role;var b=d.Prices;var p=c.Points;
         if(d.Offline)return new("上次游戏","进入角色后会继续根据本次记录给建议。","");
@@ -12,20 +12,13 @@ public sealed record LiveAdvice(string Stage,string Action,string Farm)
         var current=d.Current;
         var recent=report.Maps.TakeLast(3).ToArray();
         int deaths=recent.Sum(x=>x.Deaths);
-        var gear=swaps.FirstOrDefault(x=>!x.Recheck);
+        var gear=Investment.Rank(swaps,b,budget,g.NeedsDefense).FirstOrDefault(x=>x.Affordable)?.Choice;
         var done=report.Maps.Where(x=>x.Closed&&!x.Partial&&x.Seconds>=10&&(x.Gains.Count>0||x.Costs.Count>0)).TakeLast(60).ToArray();
         var valid=done.Where(x=>!x.Unknown(b).Any()).ToArray();
-        var best=RouteStats.Rank(done,b).Where(x=>x.Valid==x.Total&&x.Valid>=3&&x.StableRate!=null).ToArray();
+        var nav=NavigatorPlan.Build(report.Maps,b,budget);
         string farm="";
-        if(best.Length>0)
-        {
-            var top=best[0];
-            string map=done.First(x=>x.Map==top.Map).MapLabel;
-            farm=top.StableRate<=0?$"{map} 去掉最高一张后每小时 {Report.Num(top.StableRate)} 火。先降低开图成本。":
-                $"{map} 去掉最高一张后约 {Report.Num(top.StableRate)} 火/时。"+
-                (best.Length>1?$"领先次选 {Report.Num(top.StableRate-best[1].StableRate)} 火/时，按相同投入复测。":"同投入再测另一张图。");
-        }
-        else if(valid.LastOrDefault() is {} last)
+        if(nav.Candidates.Length>0)farm=nav.Next+"。"+nav.Why;
+        else if(done.LastOrDefault() is {} last&&!last.Unknown(b).Any())
         {
             int count=valid.Count(x=>x.Map==last.Map);
             farm=last.Net(b)<0?$"{last.MapLabel} 上次净亏 {Report.Num(-last.Net(b))} 火。先减开图投入，再试一次。":
@@ -66,7 +59,7 @@ public sealed record LiveAdvice(string Stage,string Action,string Farm)
         {
             stage="试换装";action=$"{gear.Place} · {b.Name(gear.Trial.Id)}，{gear.Change}。换前核对抗性和技能词缀。";
         }
-        else if(best.Length>0||valid.LastOrDefault()?.Net(b)<0)
+        else if(nav.Candidates.Length>0||done.LastOrDefault() is {} settled&&(settled.Unknown(b).Any()||settled.Net(b)<0))
         {
             stage="刷图收益";action=farm;farm="";
         }

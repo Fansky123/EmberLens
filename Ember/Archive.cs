@@ -31,6 +31,7 @@ public sealed class Archive(string root)
         catch(Exception e)when(e is IOException or UnauthorizedAccessException){Failed=true;}
     }
     static bool Valid(Run r)=>r.Closed&&r.Start.Year>=2020&&r.Last>=r.Start&&r.Map is {Length:>0 and <=512}
+        &&r.Falls is {Count:<=12}&&r.Falls.All(x=>x!=null)&&r.Deaths>=0
         &&r.Gains!=null&&r.Costs!=null&&r.Gains.Concat(r.Costs).All(p=>p.Key>0&&p.Value is >0 and <1_000_000_000_000L);
     public void Save(LogReader d)
     {

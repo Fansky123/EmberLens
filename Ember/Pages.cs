@@ -16,6 +16,10 @@ public partial class MainWindow
     void Equipment()
     {
         SwapCard();
+        var priority=Investment.Rank(VisibleSwaps(),book,prefs.Budget,Growth().NeedsDefense).FirstOrDefault();
+        var reason=priority==null?"查看背包或交易行里的候选装备，比较每一点预算带来的提升。":
+            $"{priority.Verdict}  ·  {ItemLabel(priority.Choice)}    {priority.Funding}    {priority.Choice.Change}";
+        Body.Put(Panel(V(Header("换装性价比",Btn("查看预算与排序",()=>Page(10),false,"",true)),WrapText(reason).Gap(top:6)),16).Gap(bottom:14));
         AnalysisCard();
         var a=Input(before,142);var b=Input(after,142);
         var info=WrapText(comparison==""?"每行输入一个词条，如「最大生命 120」「火焰伤害 18%」。请使用相同名称和单位。":comparison,White);
@@ -37,6 +41,7 @@ public partial class MainWindow
         var build=Input(prefs.Build,72);
         var budget=Input(prefs.Budget?.ToString()??"");
         var fee=Input(prefs.FeePercent.ToString());
+        var threshold=Input(prefs.DropMinimum.ToString(System.Globalization.CultureInfo.InvariantCulture));
         url.TextChanged+=(_,_)=>{password.Clear();status.Text="接口已修改，请为新地址重新填写密钥。";};
         void Apply()
         {
@@ -46,6 +51,8 @@ public partial class MainWindow
                 if(string.IsNullOrWhiteSpace(model.Text))throw new ArgumentException("模型不可为空。");
                 if(budget.Text.Trim()!=""&&!LogReader.Money(budget.Text.Trim(),out _))throw new ArgumentException("预算请填写非负数字，或留空。");
                 if(!LogReader.Money(fee.Text.Trim(),out decimal tax)||tax>100)throw new ArgumentException("手续费请填 0 到 100 的百分数。");
+                if(!LogReader.Money(threshold.Text.Trim(),out var minimum))throw new ArgumentException("掉落提醒请填写非负数字，填 0 可关闭。");
+                prefs.DropMinimum=minimum;
                 prefs.Budget=LogReader.Money(budget.Text.Trim(),out var value)?value:null;
                 prefs.FeePercent=tax;
                 bool apiChanged=prefs.Endpoint!=url.Text.Trim()||prefs.Model!=model.Text.Trim()||sessionKey!=password.Password.Trim();
@@ -73,6 +80,7 @@ public partial class MainWindow
                 T("接口地址",13,Muted).Gap(top:13,bottom:6),url,T("模型",13,Muted).Gap(top:13,bottom:6),model,
                 T("API Key",13,Muted).Gap(top:13,bottom:6),password,
                 T("流派与目标（可选）",13,Muted).Gap(top:13,bottom:6),build,
+                T("悬浮窗高价值掉落提醒 / 火    ·    单次获得达到此值提示 30 秒，填 0 关闭",13,Muted).Gap(top:13,bottom:6),threshold,
                 Cols([1,1],V(T("预算 / 火",13,Muted).Gap(bottom:5),budget).Gap(right:8),V(T("卖出手续费 / %",13,Muted).Gap(bottom:5),fee)).Gap(top:12),status.Gap(top:14),Btn("保存设置",Apply,true).Gap(top:15)))));
     }
 }

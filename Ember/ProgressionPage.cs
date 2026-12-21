@@ -57,7 +57,7 @@ public partial class MainWindow
             return b.Gap(right:9,bottom:5);
         }
         var tabs=Row(Switch("天赋助手",!growthSkills,()=>growthSkills=false),
-            Switch("技能加点助手",growthSkills,()=>growthSkills=true));
+            Switch("技能加点助手",growthSkills,()=>growthSkills=true),Btn("成长规划  ›",()=>Page(10)).Gap(bottom:5));
         var goals=Row();
         foreach(var (mode,label) in new[]{(GrowthGoal.Balanced,"均衡"),(GrowthGoal.Clear,"清图"),(GrowthGoal.Damage,"攻坚"),(GrowthGoal.Survival,"生存")})
             goals.Put(Switch(label,growthGoal==mode,()=>growthGoal=mode));

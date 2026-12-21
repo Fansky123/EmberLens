@@ -139,6 +139,8 @@ public partial class MainWindow
             SaveFrame("small-"+i,940,620);
         }
         SaveOverlay();
+        Page(10);SaveFrame("roadmap",1160,820);SaveFrame("roadmap-small",940,620);
+        ShowDay();SaveFrame("daily",1160,820);SaveFrame("daily-small",940,620);
         OpenGrowth(true);SaveFrame("growth",1160,820);SaveFrame("growth-small",940,620);
         sample=false;data=new();ClearContext();Page(0);
         SaveFrame("start",1160,820);

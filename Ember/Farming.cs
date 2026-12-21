@@ -21,12 +21,13 @@ public partial class MainWindow
     static ScrollViewer Scrolling(UIElement body,double max)=>new(){Content=body,MaxHeight=max,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
     void Farming()
     {
-        var nav=Switches([(0,"收益分析"),(1,"逐图明细"),(2,"掉落排行"),(3,"背包与仓库")],statsView,i=>{statsView=i;Draw();});
+        var nav=Switches([(0,"收益分析"),(4,"搬砖日报"),(1,"逐图明细"),(2,"掉落排行"),(3,"背包与仓库")],statsView,i=>{statsView=i;Draw();});
         var durations=Switches([(0,"本次"),(1,"今天"),(7,"7 天"),(30,"30 天"),(-1,"全赛季")],range,i=>{range=i;selection=-1;Draw();});
-        if(statsView!=3&&!sample&&data.Season>0)Body.Put(Cols([1,0],nav,durations).Gap(bottom:12));
+        if(statsView is not (3 or 4)&&!sample&&data.Season>0)Body.Put(Cols([1,0],nav,durations).Gap(bottom:12));
         else Body.Put(nav.Gap(bottom:12));
         if(archive.Failed&&!sample)Body.Put(T("部分本机归档读写失败，以下数据可能不完整。",13,Red).Gap(bottom:10));
         if(statsView==3){Inventory();return;}
+        if(statsView==4){DailyPage();return;}
         var rows=SelectedRuns();
         if(rows.Any(x=>x.Partial))Body.Put(WrapText("含部分记录。只统计日志可见时段的拾取、消耗和用时，未完整记录的地图不参与效率排名。").Gap(bottom:10));
         if(statsView==1){History(rows.ToList());return;}

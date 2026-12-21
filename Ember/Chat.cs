@@ -11,7 +11,8 @@ public partial class MainWindow
     int questionArticle;
     internal string Snapshot(bool automatic=false)=>Coach.Context(data,sample,prefs.Build,automatic?"":before,automatic?"":after,prefs.Budget,
         automatic?report:new Report(SelectedRuns(),book),!automatic&&focusId>0?tape.Get(focusId,days,book):null,
-        automatic?0:questionArticle,!automatic&&materials.Any()?Guidance.Craft(materials,book,prefs.Budget,data.Role.CurrentTrial):"",focusSkill);
+        automatic?0:questionArticle,!automatic&&materials.Any()?Guidance.Craft(materials,book,prefs.Budget,data.Role.CurrentTrial):"",focusSkill,
+        !sample&&!automatic&&prefs.UseHistory&&prefs.ShareHistory?Memory()?.Text:null);
     void PreviewQuestion()
     {
         using var doc=JsonDocument.Parse(Snapshot());
@@ -55,7 +56,7 @@ public partial class MainWindow
             guide.Children.Clear();
             if(prefs.LiveCoach)
             {
-                var advice=LiveAdvice.For(data,report,Growth(),VisibleSwaps());
+                var advice=LiveAdvice.For(data,report,Growth(),VisibleSwaps(),prefs.ShowGrowth,prefs.Budget);
                 guide.Put(T("现在 · "+advice.Stage,15,Mint,true),WrapText(advice.Action,White).Gap(top:5));
                 if(advice.Farm!="")guide.Put(WrapText("刷图   "+advice.Farm,White).Gap(top:5));
                 guide.Put(Divider());
@@ -65,7 +66,7 @@ public partial class MainWindow
         }
         refreshGuide=Fill;Fill();left.Put(Scrolling(guide,350));
         left.Put(Divider(),Title("随问题一起发送").Gap(bottom:8),
-            WrapText("已读取的角色、面板、升级与装备对比，所选时段统计和最近 18 张地图，以及流派、词条和所选资料。"),
+            WrapText("已读取的角色、面板、升级与装备对比，所选时段统计和最近 18 张地图，以及流派、词条和所选资料。"+(!sample&&prefs.ShareHistory&&Memory()!=null?"含同流派历史习惯摘要。":"")),
             T(useWallet?"平台只接收文字摘要，不上传日志文件。":"不上传日志文件。手动添加的截图会一起发送，请先遮住私人信息。",13,Muted).Gap(top:9));
         var ask=Input(question,94);
         ask.TextChanged+=(_,_)=>question=ask.Text;

@@ -137,6 +137,8 @@ public static class Preview
             var run=new Run {Map=names[m],Start=t,Last=t.AddSeconds(110+m*25+i*2),Closed=true,
                 Pickups=4,Session=DateTime.Today,Gains=new(){[Book.Flame]=drops[i],[6007]=6+i%4,[8310]=i%3+1,[410102]=1+i%2},
                 Costs=new(){[400015]=1,[10250]=2},Deaths=i==8?1:0};
+            run.Hero=l.Role.Hero;run.Trait=l.Role.Trait;run.MainSkill=7065;
+            if(i==8)run.Falls.Add(new(t.AddSeconds(102),t.AddSeconds(57),1290,320,30200,45));
             l.Runs.Add(run);t=run.Last.AddSeconds(12);
         }
         l.Stats.Set(10100,"每秒攻击伤害",406300);

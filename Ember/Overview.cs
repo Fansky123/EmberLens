@@ -47,6 +47,7 @@ public partial class MainWindow
         banner.Background=new ImageBrush(Art("rift.png")){Stretch=Stretch.Fill};
         banner.Height=212;
         Body.Put(banner);
+        AddShortcuts();
         if(data.Role.Level>0||data.Gear.Count>0)
         {
             var character=data.Role;

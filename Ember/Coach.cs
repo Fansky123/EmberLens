@@ -53,11 +53,12 @@ public static class Coach
     internal static string Scope(LogReader data,bool sample)=>sample?"示例数据":data.Offline?"上次游戏":
         data.Logging==false?"日志已关闭":data.Records==0?"尚未读取游戏日志":"本次游戏";
     public static string Context(LogReader data,bool sample,string profile,string a,string b,decimal? budget=null,
-        Report? selected=null,Movement? movement=null,int article=0,string craft="",int focusSkill=0)
+        Report? selected=null,Movement? movement=null,int article=0,string craft="",int focusSkill=0,string? memory=null)
     {
         var report=selected??new Report(data.Runs,data.Prices);
         var c=data.Role;var prices=data.Prices;var trial=c.CurrentTrial;
         var routes=RouteStats.Rank(report.Maps,prices);
+        var route=NavigatorPlan.Build(report.Maps,prices,budget);
         var main=Primary(c,focusSkill);
         var panel=data.Stats.Summary();
         var linked=c.Digest(prices);
@@ -84,6 +85,8 @@ public static class Coach
             行情=movement==null?null:new {物品=prices.Name(movement.Id),当前有效价=prices.Price(movement.Id),来源=prices.Quote(movement.Id)?.Source,
                 库存=data.Stock.Where(x=>x.Id==movement.Id).Sum(x=>x.Quantity),摘要=movement.Summary,首个=movement.Rows.FirstOrDefault(),最新=movement.Rows.LastOrDefault()},
             统计=new {数据范围=Scope(data,sample),主技能依据=main==null?"待同步":main.Slot>0?"技能栏":"技能升级记录，尚未确认装备",
+                历史习惯=memory,最近死亡前面板=report.Maps.SelectMany(x=>x.Falls).LastOrDefault()?.Findings(),
+                下一图参考=route.Next,比较依据=route.Why,
                 面板状态=panel.Count>0?$"已读 {panel.Count} 项":"尚未读取属性，空值不代表零",
                 穿戴状态=data.Gear.Count==0?"未读取穿戴记录":"仅列出已读部位",
                 地图数=report.Maps.Length,图内秒数=(int)report.Seconds,已估掉落=report.Income,已估消耗=report.Expense,未计价种类=report.Missing.Length,死亡=report.Deaths},

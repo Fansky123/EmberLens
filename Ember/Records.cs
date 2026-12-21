@@ -21,6 +21,10 @@ public sealed class Run
     public string MapLabel=>Map.Contains('_')&&Map.All(c=>char.IsAsciiLetterOrDigit(c)||c=='_')?
         MapId>0?$"地图 {MapId}":"战斗地图":Map;
     public int Deaths {get;set;}
+    public int Hero {get;set;}
+    public int Trait {get;set;}
+    public int MainSkill {get;set;}
+    public List<Fall> Falls {get;set;}=[];
     public int Pickups {get;set;}
     public Dictionary<int,long> Gains {get;set;}=[];
     public Dictionary<int,long> Costs {get;set;}=[];
@@ -136,6 +140,10 @@ public class Settings
     public bool PriceBubble {get;set;}=true;
     public bool GearBubble {get;set;}=true;
     public bool ShowGrowth {get;set;}=true;
+    public decimal DropMinimum {get;set;}=5;
+    public bool UseHistory {get;set;}=true;
+    public bool ShareHistory {get;set;}
+    public DateTime ForgetBefore {get;set;}
     public bool LiveCoach {get;set;}=true;
     public bool ManualAIOnly {get;set;}
     public string Session {get;set;}="";
