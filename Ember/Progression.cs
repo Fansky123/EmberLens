@@ -4,7 +4,9 @@ namespace Ember;
 // points, learned skills, or specific affix values from the character's level.
 public sealed record TalentNode(int Id,int Board,int Gate,int Max,int Parent,bool Simple,string Effect)
 {
-    public string Location=>$"第 {Id/10000%10} 列 · 第 {Id/100%100} 行";
+    public int Column=>Id/10000%10;
+    public int Row=>Id/100%100;
+    public string Location=>$"第 {Column} 列 · 第 {Row} 行";
     public string Name=>Library.Index[Board].Name;
     public static readonly IReadOnlyDictionary<int,TalentNode> All=Read();
     static Dictionary<int,TalentNode> Read()
@@ -44,7 +46,16 @@ public sealed class GrowthPlan
     public int[] Preferred {get;}
     public string Strategy {get;}
     public string SkillHint {get;}
-    public string TalentHint {get;}
+    // A pick is a one-point preview. It never reorders the recommendations or edits the character.
+    internal NodeOption? PickedTalent {get;private set;}
+    public NodeOption? NextTalent=>PickedTalent??Nodes.FirstOrDefault();
+    public string TalentHint=>NextTalent is {} next?$"{next.Node.Name} · {next.Node.Effect} {next.Spent}→{next.Spent+1}":
+        Main==null?"等待读取主技能与天赋板":
+        Boards.Length==0?"先看"+Library.Index[Preferred[0]].Name+" · 节点待同步":"核对当前连线与点数，再选择节点";
+    internal void PickTalent(NodeOption option)
+    {
+        PickedTalent=Nodes.FirstOrDefault(x=>x.Node.Id==option.Node.Id&&x.Spent==option.Spent&&x.Invested==option.Invested);
+    }
     public int Spent {get;}
     public bool HasUnmapped {get;}
     public bool NeedsDefense {get;}
@@ -109,7 +120,6 @@ public sealed class GrowthPlan
         if(Main==null)
         {
             SkillHint="技能栏待同步，升级提醒单独显示";
-            TalentHint="等待读取主技能与天赋板";
             return;
         }
         string mainReason=pet?"只按召唤物或哨卫相关词条评估。":dot?"核对持续伤害、持续时间和资源消耗。":
@@ -201,7 +211,5 @@ public sealed class GrowthPlan
         }
         Nodes.AddRange(options.OrderByDescending(x=>x.Rank).ThenBy(x=>x.Option.Node.Id).Select(x=>x.Option)
             .DistinctBy(x=>x.Node.Effect).Take(4));
-        TalentHint=Nodes.FirstOrDefault() is {} next?$"{next.Node.Name} · {next.Node.Effect} {next.Spent}→{next.Spent+1}":
-            Boards.Length==0?"先看"+Library.Index[Preferred[0]].Name+" · 节点待同步":"核对当前连线与点数，再选择节点";
     }
 }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Text.Json;
 using System.Windows.Threading;
@@ -14,6 +15,82 @@ static class Presentation
         foreach(var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
             foreach(var item in Find<T>(child))yield return item;
     }
+    static void CheckTalentPicks(Action<bool,string> check)
+    {
+        var view=new MainWindow(true){Width=940,Height=605,Opacity=0,ShowActivated=false,ShowInTaskbar=false};
+        try
+        {
+            view.Show();view.Page(9);view.UpdateLayout();
+            static string Text(DependencyObject parent)=>string.Join(" ",Find<TextBlock>(parent).Select(t=>t.Text));
+            static string Id(DependencyObject e)=>AutomationProperties.GetAutomationId(e);
+            T ById<T>(string id) where T:DependencyObject=>Find<T>(view.Body).Single(b=>Id(b)==id);
+            Button Pick(int id)=>ById<Button>("TalentOption-"+id);
+            StackPanel Preview()=>ById<StackPanel>("TalentPreview");
+            void Tap(Button b)
+            {
+                b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                view.UpdateLayout();
+            }
+            void Click(string name)=>Tap(Find<Button>(view.Body).Single(b=>b.Content?.ToString()==name));
+            var prior=view.Growth().Nodes.Select(n=>n.Node.Id).ToArray();
+            var before=view.data.Role.Talents.ToArray();
+            var decision=view.DecisionKey();
+            var original=Pick(30030300);
+            var states=new HashSet<string>();
+            foreach(var option in view.Growth().Nodes)
+            {
+                var n=option.Node;
+                var row=Pick(n.Id);
+                row.BringIntoView();view.UpdateLayout();
+                Tap(row);
+                var preview=Preview();
+                var contents=Text(preview);
+                states.Add(contents);
+                bool active=Find<Button>(view.Body).Count(b=>AutomationProperties.GetItemStatus(b)=="已选中")==1&&
+                    AutomationProperties.GetItemStatus(row)=="已选中";
+                check(active&&Pick(30030300)==original&&view.Scroll.IsEnabled&&view.QuickInfo.Visibility==Visibility.Collapsed&&
+                    view.Growth().NextTalent==option&&contents.Contains(n.Effect)&&contents.Contains(n.Name)&&contents.Contains(n.Location)&&
+                    contents.Contains($"{option.Spent} → {option.Spent+1} / {n.Max}")&&contents.Contains("加 1 点")&&
+                    AutomationProperties.GetName(ById<Canvas>("TalentMap")).Contains(n.Location),
+                    "selecting "+n.Id+" highlights only this row and shows the exact node on the current page");
+                double y=preview.TranslatePoint(new Point(),view.Scroll).Y;
+                check(y>=-1&&y+preview.ActualHeight<=view.Scroll.ViewportHeight+1,
+                    "node and prerequisites stay visible at the minimum window size "+n.Id);
+            }
+            check(states.Count==4&&view.Growth().Nodes.Select(n=>n.Node.Id).SequenceEqual(prior)&&
+                before.SequenceEqual(view.data.Role.Talents)&&decision==view.DecisionKey(),
+                "four same-board previews are distinct and leave the player's build and online trigger unchanged");
+            Tap(Pick(30020200));
+            check(Text(Preview()).Contains("无指定前置节点")&&Text(Preview()).Contains("需要 3 点")&&
+                Text(view.OverlayView()).Contains("施法速度、移动速度"),"no prerequisite and selected local hint");
+            Tap(Pick(30040100));
+            check(Text(Preview()).Contains("第 3 列 · 第 1 行")&&Text(Preview()).Contains("已满 3/3")&&Text(Preview()).Contains("需要 9 点")&&
+                AutomationProperties.GetName(ById<System.Windows.Shapes.Ellipse>("TalentNode-30030100")).Contains("前置"),
+                "critical strike alternative shows its actual completed prerequisite and board threshold");
+            Click("查天赋板");
+            check(view.QuickInfo.Visibility==Visibility.Visible&&Text(view.InfoBody).Contains("知识之神"),"explicit board button still opens board details");
+            Tap(view.CloseInfo);
+            Click("技能加点助手");Click("天赋助手");
+            check(view.Growth().NextTalent?.Node.Id==30040100&&Text(Preview()).Contains("法术暴击伤害"),"selection survives tab changes");
+            Click("清图");
+            check(view.Growth().PickedTalent==null&&view.Growth().NextTalent?.Node.Id==30020200,"switching goals restores the new top match");
+            Click("均衡");
+            Tap(Pick(30020200));
+            view.data.Read("SkillMgr@: Update SkillId = 7065 Level = 13");view.Page(9);
+            check(view.Growth().PickedTalent?.Node.Id==30020200,"an unrelated skill level update retains the valid preview");
+            view.data.Read("GeniusMgr@: Update GeniusId = 30020200 Point = 1");view.Page(9);
+            check(view.Growth().PickedTalent==null&&view.Growth().NextTalent==view.Growth().Nodes.First(),
+                "an actual point allocation expires the one-point preview");
+            Tap(Pick(30020200));
+            check(Text(Preview()).Contains("1 → 2 / 3"),"partially invested node previews exactly one more point");
+            view.data.Read("HomePointItem@ UpdateAddPanel SumPointNum == 0 Hide RootView");view.Page(9);
+            check(Text(Preview()).Contains("暂未提示有普通天赋点")&&!Text(Preview()).Contains("再加 1 点"),"no available points is shown as a preview only");
+            view.data.Read("GeniusMgr@: Update GeniusId = 30020200 Point = 3");view.Page(9);
+            check(view.Growth().NextTalent?.Node.Id!=30020200&&view.Growth().Nodes.All(n=>n.Node.Id!=30020200),
+                "a completed alternative disappears and cannot remain selected");
+        }
+        finally{view.Quit();}
+    }
     public static Task Check(Action<bool,string> check)
     {
         TaskCompletionSource done=new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -25,6 +102,7 @@ static class Presentation
                 app.Startup+=async (a,e)=>{
                     try
                     {
+                        CheckTalentPicks(check);
                         var view=new MainWindow(true);
                         var launchIds=Find<Button>(view).Select(System.Windows.Automation.AutomationProperties.GetAutomationId).ToArray();
                         check(launchIds.Count(x=>x=="LaunchButton")==1&&launchIds.Count(x=>x=="PlatformButton")==1,"game and platform on dashboard");

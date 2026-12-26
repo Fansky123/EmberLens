@@ -1,5 +1,7 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 using static Ember.UI;
 namespace Ember;
 
@@ -14,8 +16,12 @@ public partial class MainWindow
     {
         var key=(data.Role,data.Role.Revision,report.Deaths,focusSkill,growthGoal);
         if(growthCache!=null&&growthKey==key)return growthCache;
+        var plan=new GrowthPlan(data,report.Deaths,growthGoal,focusSkill);
+        if(growthKey is {} last&&last.Role==data.Role&&last.Goal==growthGoal&&last.Selected==focusSkill&&
+            growthCache is {PickedTalent:{} choice} previous&&previous.Main?.Id==plan.Main?.Id&&previous.Spent==plan.Spent)
+            plan.PickTalent(choice);
         growthKey=key;
-        return growthCache=new GrowthPlan(data,report.Deaths,growthGoal,focusSkill);
+        return growthCache=plan;
     }
     void OpenGrowth(bool skills)
     {
@@ -91,24 +97,57 @@ public partial class MainWindow
     }
     void DrawTalents(GrowthPlan g,Character c)
     {
-        var list=V(Header("下一点怎么投",Badge(g.Nodes.Count>0?"从中选一项":"加点方向")),Divider());
-        for(int i=0;i<g.Nodes.Count;i++)
+        var list=V(Header("下一点怎么投",Badge(g.Nodes.Count>0?"点选查看":"加点方向")),Divider());
+        var preview=V();
+        AutomationProperties.SetAutomationId(preview,"TalentPreview");
+        var rows=new List<(NodeOption Option,Button Button)>();
+        void RenderSelection()
         {
-            var o=g.Nodes[i];var n=o.Node;
-            string head=i==0?"优先  ·  ":"备选  ·  ";
-            var row=V(Cols([1,0],T(head+n.Effect,16,i==0?Mint:White,true),T($"{o.Spent} → {o.Spent+1} / {n.Max}",15,Orange,true)),
-                T($"{n.Name}    {n.Location}    本板 {o.Invested} 点 / 门槛 {n.Gate} 点",13,Muted).Gap(top:6),
-                WrapText(o.Reason+(n.Parent!=0?"，已读前置节点点满。":"。")+"点击查天赋板。").Gap(top:4));
-            list.Put(LineButton(row,()=>LookUp(n.Board),i==0));
-            if(i+1<g.Nodes.Count)list.Put(Divider());
+            if(g.NextTalent is not {} current)return;
+            foreach(var (o,button) in rows)
+            {
+                var n=o.Node;
+                bool active=o==current;
+                string label=o==g.Nodes[0]?"优先":"备选";
+                button.Background=active?ColorOf("#303B57"):Brushes.Transparent;
+                AutomationProperties.SetName(button,$"{label}，{n.Effect}，{n.Name}，{n.Location}");
+                AutomationProperties.SetItemStatus(button,active?"已选中":"未选中");
+                button.Content=V(
+                    Cols([1,0],T(label+"  ·  "+n.Effect,16,active?Mint:White,true),
+                        T($"{o.Spent} → {o.Spent+1} / {n.Max}",15,Orange,true).Gap(8)),
+                    Cols([1,0],T($"{n.Name}    {n.Location}",13,Muted),
+                        T(active?"✓ 已选":"",13,Mint,true)).Gap(top:6),
+                    WrapText(o.Reason+"。").Gap(top:3));
+            }
+            preview.Children.Clear();
+            preview.Put(TalentPreview(current,c).Gap(bottom:14));
         }
+        foreach(var option in g.Nodes)
+        {
+            if(rows.Count>0)list.Put(Divider());
+            var button=LineButton(V(),()=>{
+                if(!ReferenceEquals(Growth(),g))return;
+                g.PickTalent(option);
+                RenderSelection();
+                if(preview.IsVisible)
+                {
+                    preview.UpdateLayout();
+                    preview.BringIntoView();
+                }
+                UpdateOverlay();
+            });
+            AutomationProperties.SetAutomationId(button,"TalentOption-"+option.Node.Id);
+            rows.Add((option,button));
+            list.Put(button);
+        }
+        RenderSelection();
         if(g.Nodes.Count==0)
         {
             string reason=g.Main==null?(c.Points.Talent?"你有天赋点可分配。打开游戏天赋页，先核对已点路线和前置条件。":"缺少主技能记录，暂不推荐具体节点。"):g.Boards.Length==0?g.Direction:
                 "请先检查前置连线、核心天赋与已投入点数。当前记录中没有可以明确推荐的下一点。";
             list.Put(WrapText(reason,White));
         }
-        if(g.Nodes.Count>0)list.Put(Divider(),WrapText("有空余点数时再投入。以上是同一份记录的备选，不能按列表一次点完。"));
+        if(g.Nodes.Count>0)list.Put(Divider(),WrapText("每次只选一个节点。选择会同步到本地提示，实际加点请在游戏内完成。"));
         var info=V(Header("天赋板与进度",Badge(g.Boards.Length==0?"节点未同步":"已投入 "+g.Spent+" 点",g.Spent>0)),Divider());
         if(g.Boards.Length==0&&c.EarlierBoards.Length>0)
             info.Put(T("上次天赋板    "+string.Join(" / ",c.EarlierBoards.Select(TalentNode.BoardName)),15,White,true),
@@ -137,7 +176,7 @@ public partial class MainWindow
             info.Put(WrapText("按实际开放的天赋板选择，不需要重置已有路线。").Gap(top:9));
         }
         if(g.Boards.Length==0&&g.Main==null&&c.EarlierBoards.Length==0)info.Put(WrapText("当前日志没有已分配节点，天赋点提醒仍可单独更新。"));
-        Body.Put(Cols([1.22,1],Panel(list).Gap(right:14),Panel(info)));
+        Body.Put(Cols([1.1,1],Panel(list).Gap(right:14),V(preview,Panel(info))));
     }
     void DrawSkillPlan(GrowthPlan g,Character c)
     {

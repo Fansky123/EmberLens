@@ -44,7 +44,7 @@ public sealed record LiveAdvice(string Stage,string Action,string Farm)
         }
         else if(growth&&p.Talent)
         {
-            stage="投天赋";action=g.Nodes.FirstOrDefault() is {} n?
+            stage="投天赋";action=g.NextTalent is {} n?
                 $"优先核对{n.Node.Name}{n.Node.Location}「{n.Node.Effect}」{n.Spent}→{n.Spent+1}，再看下一点。":
                 g.Main==null?"先核对天赋板前置和主输出的伤害类型，再投入空余点数。":g.MainName+"方向，"+g.Direction;
         }

@@ -40,6 +40,16 @@ static class ProgressionChecks
         var fast=new GrowthPlan(data,2,GrowthGoal.Clear);
         check(!fast.NeedsDefense&&fast.Nodes[0].Node.Id==30020200&&fast.Upgrades[1].Id==7401,
             "explicit clear goal favors mobility and moves supports earlier");
+        var picks=safe.Nodes.Select(n=>n.Node.Id).ToArray();
+        var other=safe.Nodes.Single(n=>n.Node.Id==30020200);
+        safe.PickTalent(other);
+        check(safe.NextTalent==other&&safe.TalentHint.Contains("施法速度")&&safe.Nodes.Select(n=>n.Node.Id).SequenceEqual(picks)&&
+            !c.Talents.ContainsKey(other.Node.Id),"preview changes local hint without reordering choices or investing points");
+        check(index.Values.Select(n=>(n.Board,n.Column,n.Row)).Distinct().Count()==index.Count&&
+            index.Values.All(n=>n.Column is >=1 and <=7&&n.Row is >=1 and <=5),
+            "all board nodes occupy distinct cells within the seven columns and five rows");
+        safe.PickTalent(other with {Spent=1});
+        check(safe.PickedTalent==null&&safe.NextTalent==safe.Nodes[0],"outdated pick falls back to the current recommendation");
         Feed("GeniusMgr@: Update GeniusId = 30030300 Point = 1","SkillMgr@: Update SkillId = 7065_abc Level = 5",
             "SkillMgr@: Shop SkillId = 7042 Level = 99");
         var next=new GrowthPlan(data,0,GrowthGoal.Survival);
