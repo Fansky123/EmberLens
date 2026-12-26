@@ -55,17 +55,24 @@ static class Program
                 new MainWindow(true).RenderPreview(folder);
                 return 0;
             }
-            using var desktop=new DesktopInstance();
-            if(!desktop.First)return 0;
-            var main=new MainWindow();
-            if(args is ["--tray"])
+            MainWindow main;
+            int exitCode;
+            using(var desktop=new DesktopInstance())
             {
-                main.ShowActivated=false;
-                main.Loaded+=(_,_)=>{if(main.TrayAvailable)main.Hide();};
+                if(!desktop.First)return 0;
+                main=new MainWindow();
+                if(args is ["--tray"])
+                {
+                    main.ShowActivated=false;
+                    main.Loaded+=(_,_)=>{if(main.TrayAvailable)main.Hide();};
+                }
+                desktop.Listen(main);
+                app.SessionEnding+=(_,_)=>main.Quit();
+                exitCode=app.Run(main);
             }
-            desktop.Listen(main);
-            app.SessionEnding+=(_,_)=>main.Quit();
-            return app.Run(main);
+            // Release the single-instance handle before starting a portable replacement.
+            main.LaunchConfirmedUpdate();
+            return exitCode;
         }
         catch(Exception e)
         {
@@ -122,7 +129,7 @@ public partial class MainWindow
             statsView=3;Draw();SaveFrame("stock",1160,820);
             Page(4);SaveFrame("coach",1160,900);
             Page(7);SaveFrame("wiki",1160,820);
-            LookUp(7065);SaveFrame("skill",1160,820);
+            GoToArticle(7065);SaveFrame("skill",1160,820);
             if(data.Season>0)
             {
                 tape.Capture(book,false);
@@ -138,6 +145,14 @@ public partial class MainWindow
             SaveFrame("page-"+i,1160,820);
             SaveFrame("small-"+i,940,620);
         }
+        GoToArticle(4620);SaveFrame("ring",1160,820);
+        GoToArticle(10001);SaveFrame("compass",1160,820);
+        GoToArticle(7401);SaveFrame("support",940,620);
+        GoToArticle(-200);SaveFrame("board",1160,820);
+        Page(6);LookUp(7065);SaveFrame("quick",940,620);
+        if(tab!=6||QuickInfo.Visibility!=Visibility.Visible||InfoBody.Children.Count==0)throw new InvalidOperationException("角色详情离开了当前页");
+        HideInfo();
+        if(!Scroll.IsEnabled||QuickInfo.Visibility!=Visibility.Collapsed||tab!=6)throw new InvalidOperationException("无法返回原页");
         SaveOverlay();
         Page(10);SaveFrame("roadmap",1160,820);SaveFrame("roadmap-small",940,620);
         ShowDay();SaveFrame("daily",1160,820);SaveFrame("daily-small",940,620);

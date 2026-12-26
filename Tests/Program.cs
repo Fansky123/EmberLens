@@ -3,6 +3,7 @@ using System.Text;
 using System.Net;
 using System.Text.Json;
 if(args is ["--overlay-target"]){OverlayChecks.RunTarget();return;}
+if(args is ["--verify-update",var location]){await UpdateChecks.VerifyPublished(location);return;}
 if(args is ["--preview-log",var source,var destination])
 {
     var input=new StreamLog(source);
@@ -147,6 +148,7 @@ ProgressionChecks.CheckAll(Check);
 LiveChecks.CheckAll(Check);
 CoachChecks.Check(Check);
 Coverage.CheckAll(Check);
+await UpdateChecks.Run(Check);
 await Presentation.Check(Check);
 Console.WriteLine($"{total} checks passed");
 class TestProvider:HttpMessageHandler

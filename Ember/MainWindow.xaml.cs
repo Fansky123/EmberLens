@@ -58,10 +58,10 @@ public partial class MainWindow:Window
         closeButton=Tool("退出焰镜","\uE8BB",Close);
         Controls.Put(account.Gap(right:5),pin.Gap(right:5),Tool("设置","\uE713",()=>Page(5)).Gap(right:6),
             minimizeButton,Tool("最大化 / 还原","\uE922",Maximize),closeButton);
-        Bottom.Put(Btn("退出示例",EndDemo,false,"",true),Btn("选择日志",SelectLog,false,"\uE8E5",true),Btn("导出 CSV",Export,false,"\uE896",true));
+        Bottom.Put(Btn("退出示例",EndDemo,false,"",true),Btn("选择日志",SelectLog,false,"\uE8E5",true),Btn("导出 CSV",Export,false,"\uE896",true),UpdateShortcut());
         timer.Tick+=(_,_)=>Tick();
         Activated+=(_,_)=>{if(!capture&&tab==0)RefreshGame(true);};
-        Closed+=(_,_)=>{disposed=true;ClearTray();PersistRuns();StopAuto();stopFeed.Cancel();member.Dispose();PersistPrices();timer.Stop();cancel?.Cancel();overlay?.Close();};
+        Closed+=(_,_)=>{disposed=true;updateWork?.Cancel();ClearTray();PersistRuns();StopAuto();stopFeed.Cancel();member.Dispose();PersistPrices();timer.Stop();cancel?.Cancel();overlay?.Close();};
         Loaded+=(_,_)=>{
             if(capture||started)return;
             started=true;SetupTray();
@@ -99,6 +99,7 @@ public partial class MainWindow:Window
     }
     void ClearContext()
     {
+        HideInfo();
         reportDay=null;alertExpires=default;
         cancel?.Cancel();reply="";image=null;question="";before="";after="";comparison="";selection=-1;
         filter="";pricePage=0;priceScope=0;focusId=0;
@@ -225,7 +226,10 @@ public partial class MainWindow:Window
     }
     public void Page(int index)
     {
+        HideInfo();
         tab=index;Navigation.Children.Clear();
+        updateShortcut.Visibility=tab==5?Visibility.Collapsed:Visibility.Visible;
+        updateView=null;
         foreach(int i in new[]{0,6,9,4,3,1,2,7})
         {
             int t=i;var btn=Btn(sections[i],()=>Page(t),false,"",true);

@@ -58,9 +58,24 @@ public static class Library
         Guide(-7,"召唤 · 输出覆盖","流派攻略","召唤、机械之神、哨卫","先分清增益目标是角色自身、召唤物还是哨卫。按技能标签检查辅助，再测召唤物在精英战的存活和有效攻击时间。","God_of_Machines");
         Guide(-8,"打造与侵蚀","打造","高投入、基底、侵蚀","先为当前装备保留可用替代品。操作前核对界面的结果范围、限制与消耗。没有可靠成功率和成品价时，不计算预期利润。","Corrosion");
         Guide(-9,"地图投入怎么比","流派攻略","搬砖、罗盘、探针、收益","同一地图做低投入与高投入两组，各至少三张。对比中位净火、死亡、图内时薪与含整理时薪。去掉最高单图后仍占优，再扩大样本。","Netherrealm");
+        foreach(var (id,fact) in FactSheet.All)
+            if(index.TryGetValue(id,out var entry))index[id]=entry with {Path=fact.Path};
         return index;
     }
-    public static string Evidence(int id)=>Index.TryGetValue(id,out var a)?$"{a.Name} [{a.Kind} · {a.Tags}] {a.Text} {a.Source}":"";
+    public static string Evidence(int id)
+    {
+        if(!Index.TryGetValue(id,out var a))return "";
+        var text=a.Text;
+        if(FactSheet.All.TryGetValue(id,out var fact))
+        {
+            var level=fact.Level!=""?" 需求等级 "+fact.Level:"";
+            var effects=fact.Keywords;
+            if(effects.Length>180)effects=effects[..180]+"…";
+            text=$"SS14 参考{fact.Section}{level}，{effects}";
+        }
+        var tags=string.IsNullOrEmpty(a.Tags)||a.Tags==a.Kind?a.Kind:a.Kind+" · "+a.Tags;
+        return $"{a.Name} [{tags}] {text}"+(a.Path==""?"":" "+a.Source);
+    }
 }
 public partial class MainWindow
 {
@@ -71,45 +86,28 @@ public partial class MainWindow
     {
         var search=Input(wikiQuery);
         var rows=V();var side=V();
-        var selectedGear=data.Gear.Values.FirstOrDefault(x=>x.Base==wikiId);
         var types=new[]{"全部","技能","英雄与天赋","装备","材料","流派攻略","打造","赛季"};
         var count=T("",13,Muted);
         var nav=Switches(types.Select((s,i)=>(i,s)),wikiType,WikiCategory);
-        var mine=data.Role.Skills.Values.Concat(data.Gear.Values.Select(x=>x.Base)).ToHashSet();
+        var mine=data.Role.Skills.Values.Concat(data.Gear.Values.Select(x=>x.Base)).Concat(data.Gear.Values.Select(x=>x.Unique).Where(id=>id>0)).ToHashSet();
         if(data.Role.Trait==5001)mine.Add(-111);
         int Group(Article a)=>a.Kind switch{
             "英雄特性" or "天赋板"=>2,"流派攻略"=>5,"打造"=>6,"赛季玩法"=>7,
             _=>a.Kind.Contains("技能")?1:a.Kind=="传奇装备"||Book.BaseItem(a.Id)?3:4};
         void ShowInfo(Article a)
         {
-            wikiId=a.Id;side.Children.Clear();
-            side.Put(Header(a.Name,Badge(a.Kind,true)),T(a.Tags+(a.Id>0?"    #"+a.Id:""),13,Orange).Gap(top:8),Divider(),WrapText(a.Text,White));
-            if(a.Id>0)
-            {
-                long held=data.Stock.Where(x=>x.Id==a.Id).Sum(x=>x.Quantity);
-                var price=book.Price(a.Id);
-                side.Put(Divider(),T($"背包及储物  {held}    ·    本次获得  {report.Loot.FirstOrDefault(x=>x.Id==a.Id)?.Count??0}",13,Muted),
-                    T(price!=null?$"有效单价    {Num(price)} 火":"没有通用有效报价",14,price==null?Muted:Mint).Gap(top:8));
-                if(mine.Contains(a.Id))side.Put(T("当前已穿戴或已连接",13,Mint).Gap(top:8));
-                if(!Book.BaseItem(a.Id)&&a.Id!=Book.Flame)side.Put(Btn("查看交易行情",()=>ViewQuote(a.Id)).Gap(top:10));
-            }
-            if(a.Kind=="主动技能")
-            {
-                var tags=a.Tags.Split('、');
-                var aux=Library.Index.Values.Where(x=>x.Kind=="辅助技能"&&x.Tags.Split('、').Intersect(tags).Any(t=>t!="")).OrderByDescending(x=>mine.Contains(x.Id)).Take(4);
-                side.Put(Divider(),T("相关辅助   ·   需核对连接条件",13,Muted));
-                foreach(var link in aux)side.Put(Btn(link.Name+(mine.Contains(link.Id)?"    已装配":""),()=>LookUp(link.Id),false,"",true));
-            }
-            side.Put(Divider(),Btn("结合我的角色问教练",()=>AskAbout($"请结合百科「{a.Name}」和当前角色给出具体用法、前提条件与一个验证方法。",a.Id),true),
-                Btn(a.Path==""?"资料索引  ↗":"查阅编年史  ↗",()=>OpenSource(a.Source),false,"",true).Gap(top:9),
-                T("参考火炬编年史 SS14。流派建议由焰镜整理，具体数值请以游戏当前版本为准。",12,Muted).Gap(top:6));
+            wikiId=a.Id;side.Children.Clear();FillArticle(side,a);
         }
         void Render()
         {
             rows.Children.Clear();
             var q=wikiQuery.Trim();
+            if(q.StartsWith('#')||q.StartsWith('＃'))q=q[1..].Trim();
+            bool exact=int.TryParse(q,out int number)&&Library.Index.ContainsKey(number);
             var list=Library.Index.Values.Where(a=>(wikiType==0||Group(a)==wikiType)&&
-                (q==""||a.Id>0&&a.Id.ToString().Contains(q)||$"{a.Name} {a.Kind} {a.Tags}".Contains(q,StringComparison.OrdinalIgnoreCase)))
+                 (exact?a.Id==number:q==""||a.Id.ToString().Contains(q)||a.Name.Contains(q,StringComparison.OrdinalIgnoreCase)||
+                 a.Kind.Contains(q,StringComparison.OrdinalIgnoreCase)||a.Tags.Contains(q,StringComparison.OrdinalIgnoreCase)||
+                 FactSheet.All.GetValueOrDefault(a.Id)?.Keywords.Contains(q,StringComparison.OrdinalIgnoreCase)==true))
                 .OrderByDescending(a=>a.Id.ToString()==q).ThenByDescending(a=>a.Name==q)
                 .ThenByDescending(a=>mine.Contains(a.Id)).ThenByDescending(a=>a.Id<0&&a.Id>-100).ThenBy(a=>Math.Abs(a.Id)).ToArray();
             const int take=10;
@@ -119,11 +117,12 @@ public partial class MainWindow
             var selected=page.FirstOrDefault(a=>a.Id==wikiId)??page.FirstOrDefault();
             count.Text=$"{list.Length:N0} 条    {wikiPage+1}/{max}";
             if(selected!=null)ShowInfo(selected);
-            else if(wikiId>0&&selectedGear?.Base==wikiId)
+            else if(number>0&&!exact&&data.Gear.Values.FirstOrDefault(x=>x.Base==number) is {} selectedGear)
             {
+                wikiId=number;
                 side.Children.Clear();
                 side.Put(Title($"装备 #{wikiId}"),Divider(),WrapText($"已穿戴在{GearNames.Slot(selectedGear.Slot)}。尚无可靠中文名称，保留原编号。可粘贴游戏中的物品截图，结合流派分析。"),
-                    Btn("去教练页",()=>AskAbout($"我会附上基底 #{wikiId} 的装备截图，请识别关键词缀并判断是否需要更换。"),true).Gap(top:12));
+                    Btn("去教练页",()=>AskAbout($"我会附上基底 #{number} 的装备截图，请识别关键词缀并判断是否需要更换。"),true).Gap(top:12));
             }
             else {wikiId=0;side.Children.Clear();side.Put(WrapText("暂未收录该条目。请换一个关键词，或按物品编号搜索。"));}
             foreach(var a in page)rows.Put(LineButton(Table([1.7,1],[a.Name,mine.Contains(a.Id)?"当前角色":a.Kind],false,mine.Contains(a.Id)?Mint:Muted,false),()=>{wikiId=a.Id;Render();},a==selected));
@@ -132,7 +131,7 @@ public partial class MainWindow
             rows.Put(Row(prev,next.Gap(9)).Gap(top:10));
         }
         search.TextChanged+=(_,_)=>{wikiQuery=search.Text;wikiPage=wikiId=0;Render();};
-        Body.Put(nav.Gap(bottom:9),Cols([1.15,1],Panel(V(Header("名称、标签、编号",count),search.Gap(top:12,bottom:8),rows)).Gap(right:14),Panel(side)));
+        Body.Put(nav.Gap(bottom:9),Cols([1.15,1],Panel(V(Header("名称、属性、标签、编号",count),search.Gap(top:12,bottom:8),rows)).Gap(right:14),Panel(side)));
         Render();
     }
     void OpenSource(string url)

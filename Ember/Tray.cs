@@ -44,6 +44,7 @@ public partial class MainWindow
             Command("交易行情",()=>OpenAt(2));
             Command("个人中心",()=>OpenAt(8));
             Command("设置",()=>OpenAt(5));
+            Command("检查更新",OpenUpdates);
             var stop=Command("关闭实时教练",()=>SetLiveCoach(!prefs.LiveCoach));
             commands.Items.Add(new Forms.ToolStripSeparator());
             Command("退出焰镜",Quit);

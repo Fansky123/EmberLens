@@ -10,6 +10,15 @@
 4. 若需同时生成安装版，安装 NSIS 3 并将 `makensis.exe` 放入 PATH，或用环境变量 `MAKENSIS` 指定文件路径。执行 `node scripts/release.cjs`。如果 .NET 不在 PATH 中，可用 `node scripts/release.cjs "你的 dotnet.exe 路径"`。脚本构建客户端并运行测试，在 work 的独立目录下输出 EXE 安装包、ZIP 免安装包、校验文件和演示截图。
 5. 不安装 NSIS 时可用 `node scripts/release.cjs --portable-only`。以后执行 `node scripts/installer.cjs work/实际构建目录` 可补打安装版。此命令先比对 ZIP、四个分发文件和原校验表，使用同一份程序打包，保留 ZIP 的原始校验值。
 
+### 发布客户端更新
+
+普通构建不需要签名密钥。自行分发客户端时，请同时修改 [DesktopUpdates.cs](../Ember/DesktopUpdates.cs) 中的 HTTPS 站点和 [UpdateRelease.cs](../Ember/UpdateRelease.cs) 中的公钥。仅修改会员服务地址仍会从原站检查更新。免安装版必须使用新的目录，安装版通过卸载程序和安装标记识别。
+
+1. 在专用发布账户下执行 `dotnet run --project scripts/UpdateSigner -c Release -- init`，首次运行会在当前用户的 Windows CNG 密钥库生成不可导出的 ECDSA P-256 签名密钥，并打印可嵌入客户端的公钥。后续发布必须沿用原 Windows 用户和密钥。密钥丢失时，老客户端无法验证新密钥，需另行分发可信安装包。
+2. 修改 `Ember/Ember.csproj` 的三段式版本号。用环境变量 `EMBER_UPDATE_NOTES` 提供 1 到 350 字的单行摘要，运行 `node scripts/release.cjs --sign-updates`。生成安装版和免安装版后，脚本核对版本及六个文件的 SHA-256，验证签名并用客户端实际执行两种更新包的校验流程。缺少原密钥或公钥不匹配会中止签名。
+3. 将版本化的 EXE、ZIP 和校验文件发布到站点的 `downloads/` 下，确认外网可直接访问后，最后原子替换 `update-v1.json`。保留旧链接。更新请求不接受重定向，清单不能指定任意地址或启动参数。
+4. 在已构建的测试程序目录执行 `Tests.exe --verify-update official`。它会读当前发布源、验证版本和签名，在临时目录下载两种包并校验文件，结束后清理临时文件，不启动安装程序。若要验收本地构建，将 `official` 换成构建目录。
+
 ### 验证 AI 提问
 
 桌面测试会模拟从「投射物分裂」进入教练，检查百科优先级、升级记录、未同步的面板、直接发送和重复点击。自建版可独立运行。维护共用钱包的开发者可将 `EMBER_SHARED_SERVER` 设为酒馆工程的 `server` 目录，再运行发布脚本。它会用同一份客户端测试程序连接临时数据库和模拟模型，分别校验两档模型的焰镜摘要、请求编号和扣费。只在本机执行，不使用线上账号。

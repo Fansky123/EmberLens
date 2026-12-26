@@ -7,6 +7,9 @@ const assert = require("node:assert/strict");
 
 const root = path.resolve(__dirname, "..");
 const options=process.argv.slice(2);
+const sign=options.includes("--sign-updates");
+const notes=process.env.EMBER_UPDATE_NOTES?.trim();
+if(sign)assert(!options.includes("--portable-only")&&notes,"Signing requires both packages and EMBER_UPDATE_NOTES");
 const dotnet = process.env.DOTNET_EXE || options.find(x=>!x.startsWith("--")) || "dotnet";
 const version = fs.readFileSync(path.join(root,"Ember/Ember.csproj"), "utf8").match(/<Version>([\d.]+)<\/Version>/)[1];
 fs.mkdirSync(path.join(root,"work"),{recursive:true});
@@ -47,7 +50,7 @@ call(exe,["--preview",path.join(stamp,"demo")]);
 for(let page=0;page<=9;page++)for(const variant of ["page-","small-"])
     assert(fs.statSync(path.join(stamp,"demo",variant+page+".png")).size>5000);
 
-for(const screen of ["growth","growth-small","roadmap","roadmap-small","daily","daily-small","overlay","folded","editable"])
+for(const screen of ["growth","growth-small","roadmap","roadmap-small","daily","daily-small","overlay","folded","editable","ring","quick"])
     assert(fs.statSync(path.join(stamp,"demo",screen+".png")).size>1500);
 const docs=["LICENSE","NOTICE.txt","README.md"];
 for(const src of docs)copy(path.join(root,src),path.join(app,src));
@@ -59,3 +62,7 @@ sums[path.basename(archive)]=hash(archive);
 fs.writeFileSync(path.join(stamp,"SHA256SUMS.txt"),Object.entries(sums).map(([name,checksum])=>checksum+"  "+name).join("\n")+"\n");
 console.log("Verified "+archive);
 if(!options.includes("--portable-only"))require("./installer.cjs")(stamp);
+if(sign){
+    call(dotnet,["run","--project","scripts/UpdateSigner","-c","Release","--","sign",stamp,version,notes]);
+    call(client,["--verify-update",stamp]);
+}

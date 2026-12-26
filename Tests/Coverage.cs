@@ -134,6 +134,14 @@ static class Coverage
         string ctx=Coach.Context(d,false,"冰冷","","",50);
         check(ctx.Contains("冰锥术")&&ctx.Contains("吉玛")&&!ctx.Contains("game-id")&&!ctx.Contains("fake-token"),"only sanitized role details reach model");
         check(Library.Index[7065].Tags.Contains("投射物")&&Library.Index[-111].Source.EndsWith("Frostbitten_Heart")&&Library.Index.Count>2300,"material, skill and talent reference index");
+        check(GearNames.Data.All(g=>FactSheet.All.TryGetValue(g.Key,out var f)&&f.Path==g.Value.Url&&f.Level!=""&&f.Lines.Length>0),"every named base has exact attributes and a requirement");
+        check(FactSheet.All[4620] is {Level:"1",Path:"Burning_Flame_Ring"} ring&&ring.Lines.Contains("+3% 火焰抗性"),"burning flame ring innate resistance");
+        check(Library.Evidence(4620).Contains("+3% 火焰抗性")&&Library.Evidence(4620).Contains("需求等级 1"),"coach sees explicit reference facts");
+        check(FactSheet.All[200030].Keywords.Contains("至臻词缀")&&FactSheet.All[10001].Keywords.Contains("+40%")&&
+            FactSheet.All[10320].Path=="Afterlight_Compass"&&Library.Index[10320].Name=="守夜罗盘","materials include uses, map effects and current seasonal IDs");
+        check(FactSheet.All.All(p=>Library.Index.ContainsKey(p.Key)&&p.Value.Lines.All(line=>line.Trim()!=""&&!line.Contains("%s"))),
+            "all embedded details resolve to a named article with meaningful lines");
+        check(FactSheet.All[7401].Keywords.Contains("+2 投射物")&&FactSheet.All[7406].Keywords.Contains("抛射")&&FactSheet.All[-111].Keywords.Contains("冰能量"),"skill and hero effects");
         check(Guidance.Craft(new Dictionary<int,int>{{6007,3}},b,10,null).Contains("超过预算")&&Guidance.Craft(new Dictionary<int,int>{{3001,1}},b,50,null).Contains("缺价"),"budget and missing-price safeguards");
         var gate=new TriggerGate();
         check(!gate.Allow("A",now,false)&&gate.Allow("A",now,true)&&!gate.Allow("B",now.AddSeconds(4),true)&&!gate.Allow("A",now.AddMinutes(2),true),"automatic opt-in, cooldown and repeated decision guard");

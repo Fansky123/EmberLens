@@ -34,6 +34,14 @@ static class Presentation
                         check(hints.Contains("建议更换 2 件")&&hints.Contains("斥候紧身衣")&&hints.Contains("抄写员护手")&&hints.Contains("2 个技能可升级"),
                             "more than one item and both kinds of upgrade notice remain in the overlay");
                         string PageText()=>string.Join(" ",Find<TextBlock>(view).Select(t=>t.Text));
+                        view.Page(6);
+                        var gearRow=Find<Button>(view.Body).First(b=>b.Content is Grid&&Find<TextBlock>(b).Any(t=>t.Text.StartsWith("物等 ")));
+                        gearRow.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        check(view.QuickInfo.Visibility==Visibility.Visible&&!view.Scroll.IsEnabled&&Find<Button>(view.Body).Contains(gearRow)&&
+                                Find<Button>(view.InfoBody).Any(b=>b.Content?.ToString()=="在游戏百科中查看"),"gear opens a detail drawer in the character page");
+                        view.CloseInfo.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        check(view.QuickInfo.Visibility==Visibility.Collapsed&&view.Scroll.IsEnabled&&Find<Button>(view.Body).Contains(gearRow),
+                            "closing details retains the original page and controls");
                         view.Page(10);
                         check(PageText().Contains("从开荒到成型")&&PageText().Contains("换装性价比")&&PageText().Contains("死亡复盘")&&PageText().Contains("教练记忆"),"roadmap includes upgrades, death review and local habits");
                         var daily=Find<Button>(view).Single(b=>b.Content?.ToString()=="看日报");
@@ -163,6 +171,11 @@ static class Presentation
                         await view.RunQuestion("{}",view.question,view.DecisionKey(),false,null,personal);
                         check(byok.Direct&&view.reply=="已复核","personal API works without platform sign-in and sends its key directly");
                         view.Page(7);
+                        Find<TextBox>(view).Single().Text="#4620";
+                        check(PageText().Contains("灼烧炎戒")&&PageText().Contains("+3% 火焰抗性")&&PageText().Contains("同部位基底对比"),
+                            "search by displayed number shows ring properties and peers");
+                        Find<TextBox>(view).Single().Text="火焰抗性";
+                        check(!PageText().Contains("暂未收录该条目"),"article properties are searchable");
                         Find<TextBox>(view).Single().Text="投射物分裂";
                         Click("结合我的角色问教练");
                         check(view.question==CoachChecks.WikiQuestion&&Find<TextBlock>(view).Any(x=>x.Text.Contains("百科「投射物分裂」")),
@@ -198,6 +211,7 @@ static class Presentation
                             "manual-only option retains the local real-time coach");
                         view.question="怎么选天赋？";await view.Submit(manualClient);
                         check(manual.Calls==3&&view.reply=="已复核","manual-only mode still sends directly on demand");
+                        await UpdateChecks.UI(view,()=>Find<Button>(view),PageText,check);
                         view.ShowActivated=false;view.ShowInTaskbar=false;view.Opacity=0;
                         view.Show();view.SetupTray();
                         check(view.TrayAvailable,"system tray icon created");

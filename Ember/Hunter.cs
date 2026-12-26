@@ -10,6 +10,7 @@ public partial class MainWindow
     string statFilter="";
     bool pastStats;
     int craftMaterial=200003;
+    static readonly int[] CraftItems=[200003,200028,200029,200030,200021,300005,300006,100200,100300];
     void AskAbout(string prompt,int article=0)
     {
         question=prompt;questionArticle=article;reply=lastUsage="";image=null;Page(4);
@@ -25,7 +26,7 @@ public partial class MainWindow
     }
     void LookUp(int id)
     {
-        wikiQuery=id.ToString();wikiId=id;wikiPage=0;wikiType=0;Page(7);
+        ShowInfoCard(id);
     }
     void MyHero()
     {
@@ -44,11 +45,11 @@ public partial class MainWindow
             int id=p.Base;
             string name=p.Unique>0?book.Name(p.Unique):book.Name(id);
             equip.Put(LineButton(Table([.87,1.6,1],[GearNames.Slot(p.Slot),name,p.Level>0?$"物等 {p.Level}":"#"+id],false,Muted,false),
-                ()=>LookUp(p.Unique>0?p.Unique:id)));
+                ()=>ShowInfoCard(p.Unique>0?p.Unique:id,p)));
             if(p.Mods.Count>0)
-                equip.Put(WrapText(string.Join("   ",p.Mods.Take(16).Select(x=>x.Key+" "+x.Value))).Gap(9,4,0,8));
+                equip.Put(WrapText(string.Join("   ",p.Mods.Take(16).Select(x=>ModLabel(x.Key)+" "+x.Value))).Gap(9,4,0,8));
         }
-        if(data.Gear.Count>0)equip.Put(Divider(),T("点击装备可查百科。仅有编号时保留原值，不推测品级或词缀。",12,Muted));
+        if(data.Gear.Count>0)equip.Put(Divider(),T("点击装备查看基底属性、物等和已读到的词缀。",12,Muted));
         var skills=V(Header("技能连接",Badge(c.Skills.Count+" 个当前记录")),Divider());
         var included=new HashSet<int>();
         foreach(var slot in c.Layout())
@@ -142,7 +143,7 @@ public partial class MainWindow
     }
     void CraftPlan()
     {
-        int[] ids=[200003,200028,200029,200030,200021,300005,300006,100200,100300];
+        int[] ids=CraftItems;
         var tabs=new WrapPanel();
         var rows=V();
         var qty=Input(materials.GetValueOrDefault(craftMaterial,1).ToString());

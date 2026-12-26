@@ -95,9 +95,25 @@
     <TextBlock Name="Status" VerticalAlignment="Center" FontSize="12" Foreground="#A5AFC9" TextTrimming="CharacterEllipsis"/>
    </DockPanel>
   </Border>
+  <Grid>
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Name="Scroll">
     <StackPanel Margin="25,21,25,23" x:Name="Body"/>
   </ScrollViewer>
+  <Grid x:Name="QuickInfo" Visibility="Collapsed" Background="#92060A14"
+        KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="QuickKey" MouseLeftButtonDown="QuickOutside">
+    <Border HorizontalAlignment="Right" Background="#1A2030" Width="466" BorderBrush="#34405B" BorderThickness="1,0,0,0">
+      <DockPanel Margin="22">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+          <Button x:Name="CloseInfo" DockPanel.Dock="Right" Click="CloseQuick" Content="关闭   Esc"/>
+          <TextBlock x:Name="InfoLabel" VerticalAlignment="Center" Foreground="#65E3C3" FontWeight="SemiBold"/>
+        </DockPanel>
+        <ScrollViewer x:Name="InfoScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="InfoBody" Margin="0,0,10,8"/>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+  </Grid>
  </DockPanel>
  </Border>
 </Window>

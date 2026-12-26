@@ -26,12 +26,18 @@ SOFTWARE.
 Market data retrieved by season from ETor (易火) community price service.
 https://etor-beta.710421059.xyz/etor-api/api/player/season-status
 
-Equipment base labels, skill tags, talent and hero names and reference links
-were checked against the public Torchlight: Infinite Wiki (SS14).
+Equipment base stats, item and skill effects, material uses, map modifiers,
+talent and hero references in Facts.tsv and Reference.tsv are based on the
+Torchlight: Infinite Wiki (SS14). Each fact row includes its source page slug.
 https://tlidb.com/cn/
 https://tlidb.com/cn/Hero
 https://tlidb.com/cn/Talent
 https://tlidb.com/cn/Active_Skill
+https://tlidb.com/cn/Ember
+https://tlidb.com/cn/Fossil
+https://tlidb.com/cn/Fuel
+https://tlidb.com/cn/Compass
+https://tlidb.com/cn/Probe
 https://tlidb.com/cn/Tartarus_Season
 Game names and trademarks are the property of their respective owners.
 This is an independent companion, not endorsed by the publisher.

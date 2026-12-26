@@ -153,7 +153,7 @@ public partial class MainWindow
                 WrapText(step.Action).Gap(top:5),T(next,12,Muted).Gap(top:4));
             order.Put(LineButton(line,()=>LookUp(step.Id),index==1),Divider());
         }
-        order.Put(WrapText("点击技能查看百科。顺序供规划参考，可升级的具体技能以游戏内标记为准。"));
+        order.Put(WrapText("点击技能查看效果与当前连接。可升级的技能以游戏内标记为准。"));
         var links=V(Header("主技能连法",Badge(g.Main==null||g.Main.Slot==0?"待同步":g.Main.Links.Length+(g.Reference?" 个参考连接":" 个已连"),g.Main!=null&&!g.Reference)),Divider());
         if(g.Main is {} main)
         {
