@@ -129,7 +129,7 @@ public partial class MainWindow:Window
         Page(0);
         if(File.Exists(prefs.FilePath))LoadLog(prefs.FilePath);else Search(false);
     }
-    void Tick()
+    internal void Tick()
     {
         if(tab==0&&IsVisible&&WindowState!=WindowState.Minimized)RefreshGame();
         CycleSwaps();
@@ -140,7 +140,8 @@ public partial class MainWindow:Window
         try
         {
             var old=data.Revision;
-            int role=data.Role.Revision,login=data.LoginGeneration;
+            var role=data.Status;
+            int login=data.LoginGeneration;
             var priorUpgrade=data.Role.LastUpgrade;
             bool hadBacklog=file.Pending;
             int previousRuns=data.Runs.Count;
@@ -157,7 +158,7 @@ public partial class MainWindow:Window
                     NotifyGear(upgrade);
                 if(replaced||hadBacklog!=file.Pending||data.Revision!=old||data.Current!=null&&time!=data.Clock)
                 {
-                    if(tab==0||tab==1||tab==10&&data.Revision!=old||replaced||login!=data.LoginGeneration||role!=data.Role.Revision&&(tab is 3 or 6 or 9)||tab==9&&report.Deaths!=data.Runs.Sum(x=>x.Deaths))Draw();
+                    if(tab==0||tab==1||tab==10&&data.Revision!=old||replaced||login!=data.LoginGeneration||role!=data.Status&&(tab is 3 or 6 or 9)||tab==9&&report.Deaths!=data.Runs.Sum(x=>x.Deaths))Draw();
                     else {RefreshReport();if(tab==2&&data.Revision!=old)refreshPrices?.Invoke();if(tab==6&&data.Revision!=old)refreshStats?.Invoke();if(tab==4)refreshGuide?.Invoke();}
                 }
                 RefreshStatus();

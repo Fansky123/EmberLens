@@ -10,14 +10,14 @@ public partial class MainWindow
     int focusSkill;
     bool growthSkills;
     GrowthGoal growthGoal;
-    (Character Role,int Revision,int Deaths,int Selected,GrowthGoal Goal)? growthKey;
+    (CharacterStatus Status,int Deaths,int Selected,GrowthGoal Goal)? growthKey;
     GrowthPlan? growthCache;
     internal GrowthPlan Growth()
     {
-        var key=(data.Role,data.Role.Revision,report.Deaths,focusSkill,growthGoal);
+        var key=(data.Status,report.Deaths,focusSkill,growthGoal);
         if(growthCache!=null&&growthKey==key)return growthCache;
         var plan=new GrowthPlan(data,report.Deaths,growthGoal,focusSkill);
-        if(growthKey is {} last&&last.Role==data.Role&&last.Goal==growthGoal&&last.Selected==focusSkill&&
+        if(growthKey is {} last&&last.Status.Role==data.Role&&last.Goal==growthGoal&&last.Selected==focusSkill&&
             growthCache is {PickedTalent:{} choice} previous&&previous.Main?.Id==plan.Main?.Id&&previous.Spent==plan.Spent)
             plan.PickTalent(choice);
         growthKey=key;
@@ -70,11 +70,15 @@ public partial class MainWindow
         Body.Put(Cols([1,0],tabs,goals).Gap(bottom:10));
         AddPointBanner(true);
         var banner=V(Cols([1,0],T((c.Level>0?"Lv."+c.Level+"    ":"")+g.MainName+(g.Main!=null?"   ·   "+GrowthPlan.Level(c,g.Main.Id):""),21,White,true),
-            Badge(data.Offline?"上次游戏":g.Source,!data.Offline&&!g.Reference&&g.Main!=null)),WrapText(g.Strategy,Muted).Gap(top:8));
+            Badge(data.Offline?"上次游戏":g.Source,!data.Offline&&!g.Reference&&!g.MissingLogin&&g.Main!=null)),WrapText(g.Strategy,Muted).Gap(top:8));
         if(g.Reference&&c.EarlierAt!=default)
             banner.Put(T($"技能连接参考同一角色 {c.EarlierAt.ToLocalTime():MM-dd HH:mm} 的记录。本次技能调整和升级记录优先。",13,Orange).Gap(top:7));
         if(c.Leveled.Count>0)
-            banner.Put(WrapText("本次已升级    "+string.Join("    ",c.Leveled.Select(id=>book.Name(id)+" "+GrowthPlan.Level(c,id))),Mint).Gap(top:6));
+        {
+            var upgrades=new WrapPanel().With(T("本次已升级",13,Muted).Gap(right:14,top:6));
+            foreach(int id in c.Leveled)upgrades.Put(T(book.Name(id)+" "+GrowthPlan.Level(c,id),13,Mint).Gap(right:14,top:6));
+            banner.Put(upgrades);
+        }
         if(g.Choices.Length>1)
         {
             var pick=new WrapPanel{Margin=new(0,13,0,0)};
@@ -83,16 +87,29 @@ public partial class MainWindow
                 pick.Children.Add(Switch(book.Name(skill.Id),skill.Id==g.Main?.Id,()=>focusSkill=skill.Id));
             banner.Put(pick);
         }
-        if(g.Main==null)
+        if(!data.ReadingLogin&&(g.Main==null||growthSkills&&g.MissingLogin))
         {
-            string why=data.Offline?"游戏已结束，以上是上次读取的记录。":data.Logging==false||file==null?
-                "先选择角色进入游戏，再在设置里开启本地日志。焰镜会自动连接。":
-                "已连接游戏。当前日志没有写出主输出技能。正常升级或更换技能后会自动更新，也可先查看游戏里的升级提示。";
-            banner.Put(Divider(),WrapText(why,White),
-                Row(Btn("我的角色",()=>Page(6)),Btn("查看设置",()=>Page(5)).Gap(9)).Gap(top:12));
+            if(c.Skills.Count>0&&(g.Main==null||g.Main.Slot==0))
+            {
+                var slots=new WrapPanel();
+                foreach(var (slot,id) in c.Skills.OrderBy(p=>Character.MainFor(p.Key)).ThenBy(p=>p.Key))
+                {
+                    int root=Character.MainFor(slot);
+                    string label=root>=1001?$"槽 {slot}":$"第 {root} 栏"+(slot==root?"":$" · 辅助 {slot%100}");
+                    slots.Put(Panel(Row(T(label,13,Muted),T(book.Name(id),14,Mint,true).Gap(10)),10,Dark).Gap(right:9,top:8));
+                }
+                banner.Put(slots);
+            }
+            string why=data.Offline?"游戏已结束，以上是上次读取的记录。":g.MissingLogin?g.SyncHint:
+                data.Logging==false||file==null?"进入角色后，在游戏设置里开启本地日志。焰镜会自动连接。":
+                "当前记录中没有可确认的主输出。正常升级或更换输出技能后，焰镜会自动更新。";
+            banner.Put(Divider(),WrapText(why,White));
+            if(g.Main==null)banner.Put(Row(Btn("我的角色",()=>Page(6)),Btn("查看设置",()=>Page(5)).Gap(9)).Gap(top:12));
         }
         Body.Put(Panel(banner,18).Gap(bottom:14));
-        if(growthSkills)DrawSkillPlan(g,c);else DrawTalents(g,c);
+        if(!growthSkills)DrawTalents(g,c);
+        else if(g.Main!=null)DrawSkillPlan(g,c);
+        else if(c.Points.Skills>0)Body.Put(WrapText("打开技能页查看带有升级标记的技能。优先核对主输出，再看已连接的辅助和消耗。",Mint));
         Body.Put(WrapText("提醒跟随游戏的加点面板更新。日志只提示有无天赋点，具体点数和能量请以游戏为准。建议在本机计算，不消耗余额。").Gap(top:12));
     }
     void DrawTalents(GrowthPlan g,Character c)
@@ -181,7 +198,6 @@ public partial class MainWindow
     void DrawSkillPlan(GrowthPlan g,Character c)
     {
         var order=V(Header("技能升级顺序",Badge(g.Reference?"参考顺序":g.Main==null?"未同步":"已装备",g.Main!=null&&!g.Reference)),Divider());
-        if(g.Upgrades.Count==0)order.Put(WrapText(c.Points.Skills>0?"打开技能页查看带有升级标记的技能。优先升级主输出，再核对已连接的辅助和消耗。":"读取主技能后显示升级顺序。"));
         int index=0;
         foreach(var step in g.Upgrades)
         {
@@ -198,7 +214,7 @@ public partial class MainWindow
         {
             links.Put(T(g.MainName,18,Orange,true),WrapText(string.Join("  ·  ",g.Tags)).Gap(top:6));
             links.Put(T(main.Links.Length==0?"尚未读到辅助连接":string.Join("    +    ",main.Links.Select(book.Name)),15,Mint,true).Gap(top:10),
-                Divider(),T(main.Links.Length>=5?"可对比的替换方案":"下一组可试辅助",16,White,true));
+                Divider(),T(g.MissingLogin||g.Reference?"先核对以下辅助":main.Links.Length>=5?"可对比的替换方案":"下一组可试辅助",16,White,true));
             foreach(var step in g.Supports)
             {
                 var line=V(Cols([1,0],T(step.Name,15,White,true),T(step.Status,12,Muted)),WrapText(step.Action).Gap(top:4));
@@ -207,7 +223,6 @@ public partial class MainWindow
             if(g.Supports.Count==0)links.Put(WrapText("没有足够可靠的新增候选，先检查现有辅助是否生效。").Gap(top:9));
             links.Put(Divider(),WrapText("候选按技能标签筛选，不代表已经拥有或当前可以连接。先核对辅助限制、能量及空槽。一次只换一个辅助。"));
         }
-        else links.Put(WrapText("等待读取连接关系。"));
         Body.Put(Cols([1.13,1],Panel(order).Gap(right:14),Panel(links)));
     }
 }

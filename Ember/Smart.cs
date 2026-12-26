@@ -173,10 +173,12 @@ public partial class MainWindow
     {
         void Main(int page)=>OpenAt(page);
         var c=data.Role;
-        var t=c.CurrentTrial;
-        var swaps=VisibleSwaps();
+        // Overlay items are pending actions. Full comparisons and stale
+        // candidates stay available on the equipment page.
+        var swaps=VisibleSwaps().Where(x=>x.Trial.Upgrade&&!x.Recheck).ToArray();
         var swapRows=SwapRows(swaps,ClickThrough);
-        bool showPoints=prefs.ShowGrowth&&c.Points.Any&&!data.Offline&&data.Logging!=false&&!loading&&file?.Pending!=true;
+        var points=c.Points;
+        bool showPoints=prefs.ShowGrowth&&(points.Any||points.Contract)&&!data.Offline&&data.Logging!=false&&!loading&&file?.Pending!=true;
         var run=data.Current??data.Runs.LastOrDefault();
         int pickups=report.Maps.Sum(x=>x.Pickups);
         bool priced=report.EstimatedNet!=null&&(report.Loot.Length>0||report.Costs.Length>0);
@@ -195,25 +197,18 @@ public partial class MainWindow
         var contents=V(head);
         if(overlayModeFailed)contents.Put(T("穿透切换未成功，请重新打开悬浮窗。",12,Orange).Gap(top:6));
         Border RuleLine()=>passive?new Border{Height=1,Margin=new Thickness(0,9,0,9),Background=ColorOf("#45FFFFFF")}:Divider();
-        Grid Changes(Trial trial)
-        {
-            TextBlock Metric(string label,decimal value,decimal original)
-            {
-                string delta=Trial.Delta(value,original);
-                // On a narrow overlay keep the percentage intact. The full pair
-                // and absolute delta remain available in Equipment.
-                if(delta.Length>13&&delta.IndexOf('（') is >0 and var open)
-                    delta=delta[(open+1)..^1];
-                return T(label+" "+delta,13,value<0?Orange:value>0?Mint:secondary,true);
-            }
-            return Cols([1.07,1],Metric("DPS",trial.Offense,trial.Attack),Metric("防御",trial.Survival,trial.Defense));
-        }
-        bool recent=t!=null&&LiveTrial(t);
         if(showPoints)
         {
-            var line=T(c.Points.Summary,13,Mint,true);
-            contents.Put((passive?(FrameworkElement)line:LineButton(line,()=>{growthSkills=!c.Points.Talent&&!c.Points.Bonus;Main(9);})).Gap(top:7));
+            void Pending(string text,bool skill)
+            {
+                var line=T(text,13,Mint,true);
+                contents.Put((passive?(FrameworkElement)line:LineButton(line,()=>{growthSkills=skill;Main(9);})).Gap(top:6));
+            }
+            if(points.Talent||points.Bonus)Pending(points.TalentLabel,false);
+            if(points.Skills>0||points.Slot)Pending(points.SkillLabel+(points.Skills>0&&points.Slot?" · 有技能槽可调整":""),true);
+            if(points.Contract)contents.Put(T("有契约点可分配",13,Mint,true).Gap(top:6));
         }
+        if(swaps.Length>0)contents.Put(swapRows.Gap(top:8));
         var drops=Valuable();
         if(drops.Length>0)
         {
@@ -221,10 +216,9 @@ public partial class MainWindow
             foreach(var item in drops.Take(prefs.Folded?1:3))
                 contents.Put(T("★  "+item.Display(book),13,Orange,true).Gap(top:5));
         }
-        if(swaps.Length>0)contents.Put(swapRows.Gap(top:8));
         if(prefs.Folded)
         {
-            if(swaps.Length==0||alertNote!="")contents.Put(T(alertNote!=""?alertNote:recent?$"{book.Name(t!.Id)}   ·   {t.Decision}":
+            if(swaps.Length==0||alertNote!="")contents.Put(T(alertNote!=""?alertNote:
                 run==null?MapStatus:$"{(run.Closed?"上一张 · ":"")}{run.DisplayMap}   ·   "+
                     (priced&&report.Hourly!=null?$"{Num(report.Hourly)} 火 / 时":$"拾取 {run.Pickups} 次"),13,Mint,true).Gap(top:6));
         }
@@ -247,11 +241,6 @@ public partial class MainWindow
             }
             if(report.Missing.Length>0)contents.Put(T($"{report.Missing.Length} 种未计价"+(data.Season<=0&&!sample?"    ·    赛季待同步":""),12,secondary).Gap(top:6));
             if(alertNote!="")contents.Put(passive?T(alertNote,13,Orange,true):LineButton(T(alertNote,13,Orange,true),()=>{marketTab=3;Main(2);}));
-            if(t!=null&&(!t.Upgrade||!swaps.Any(s=>s.Trial==t)))
-            {
-                contents.Put(RuleLine(),Cols([1,0],T((recent?"":"上次 · ")+book.Name(t.Id),14,White,true),
-                    passive?T(!recent&&t.Upgrade?"历史对比":t.Decision,13,t.Upgrade&&recent?Mint:secondary,true):Btn(!recent&&t.Upgrade?"历史对比":t.Decision,()=>Main(3),t.Upgrade&&recent,"",!(t.Upgrade&&recent))),Changes(t).Gap(top:4));
-            }
             if(prefs.LiveCoach)
             {
                 var advice=LiveAdvice.For(data,report,Growth(),swaps,prefs.ShowGrowth,prefs.Budget);
@@ -263,7 +252,7 @@ public partial class MainWindow
                 contents.Put(T(text.Length>95?text[..95]+"…":text,13,White).Gap(top:4));
                 if(advice.Farm!=""&&!online)contents.Put(T("刷图    "+advice.Farm,12.5,secondary).Gap(top:6));
             }
-            if(prefs.LiveCoach&&prefs.ShowGrowth&&!data.Offline&&data.Logging!=false&&Growth() is {Main:not null} g)
+            if(prefs.LiveCoach&&showPoints&&(points.Talent||points.Skills>0)&&Growth() is {Main:not null} g)
             {
                 contents.Put(RuleLine());
                 void Hint(string label,string line,bool skill)
@@ -271,7 +260,8 @@ public partial class MainWindow
                     var content=T(line,12.5,White);
                     contents.Put(Cols([-43,1],T(label,12.5,Mint,true),passive?content:LineButton(content,()=>{growthSkills=skill;Main(9);})).Gap(top:skill?6:0));
                 }
-                Hint("天赋",g.TalentHint,false);Hint("技能",g.SkillHint,true);
+                if(points.Talent)Hint("天赋",g.TalentHint,false);
+                if(points.Skills>0)Hint("技能",g.MainName+" · 先核对游戏内升级标记",true);
             }
         }
         if(passive)

@@ -42,7 +42,7 @@ public sealed partial class Character
         }
         else {removedSlots.Remove(slot);Skills[slot]=id;}
     }
-    static int MainFor(int slot)=>slot<100?slot:slot>=1001?slot-(slot-1001)%6:slot/100;
+    internal static int MainFor(int slot)=>slot<100?slot:slot>=1001?slot-(slot-1001)%6:slot/100;
     internal void ResetSlots()
     {
         SlotsReset=true;Skills.Clear();EarlierSlots.Clear();Leveled.Clear();removedSlots.Clear();

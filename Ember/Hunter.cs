@@ -74,7 +74,8 @@ public partial class MainWindow
         }
         if(c.Leveled.Count>0)skills.Put(T("本次技能升级",14,Mint,true).Gap(top:8),
             WrapText(string.Join("  ·  ",c.Leveled.Select(id=>book.Name(id)+" "+GrowthPlan.Level(c,id)))).Gap(top:4));
-        if(c.Skills.Count+c.EarlierSlots.Count+c.Leveled.Count==0)skills.Put(WrapText("本次还没有技能栏记录。正常升级或更换技能后会自动更新。"));
+        if(Growth() is {MissingLogin:true} plan)skills.Put(WrapText(plan.SyncHint).Gap(top:8));
+        else if(c.Skills.Count+c.EarlierSlots.Count+c.Leveled.Count==0)skills.Put(WrapText("本次还没有技能栏记录。正常升级或更换技能后会自动更新。"));
         skills.Put(Divider(),Header("英雄特性与天赋",Btn("查百科",()=>WikiCategory(2),false,"",true)));
         if(c.Trait==5001)skills.Put(WrapText("冰结之心利用冰冷技能积攒冰能量，满能量触发冰霜脉冲。",White).Gap(top:8));
         if(c.Careers.Count>0)skills.Put(WrapText("天赋板    "+string.Join("  ·  ",c.Careers.Values.Select(TalentNode.BoardName))).Gap(top:8));

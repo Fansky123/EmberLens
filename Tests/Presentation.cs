@@ -91,6 +91,125 @@ static class Presentation
         }
         finally{view.Quit();}
     }
+    static void CheckSkillSync(Action<bool,string> check)
+    {
+        string path=System.IO.Path.GetTempFileName();
+        var view=new MainWindow(true);
+        try
+        {
+            using var output=new System.IO.StreamWriter(path,false,new UTF8Encoding(false)){AutoFlush=true};
+            string Body()=>string.Join(" ",Find<TextBlock>(view.Body).Select(t=>t.Text));
+            void Append(params string[] records)
+            {
+                foreach(var record in records)output.WriteLine(record);
+                view.Tick();
+            }
+            view.BindPreview(new StreamLog(path));
+            view.Page(9);
+            Find<Button>(view.Body).Single(b=>b.Content as string=="技能加点助手").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Append("Log@ SetAllLogsOff! USE_GAME_LOG = false",
+                "PlayerIdTrace@SelectRoleNetMgr:_UserLoginStep3 buildLoginParm playerId=111",
+                "AttrUtils:SetPlayerLv = 21","Log@ SetAllLogsOn! USE_GAME_LOG = true",
+                "SkillStateDataMgr@Save  SkillUseSlotList   = [1] = 3, [2] = 1",
+                "ItemChange@ Add Id=7065_catalog BagNum=1 in PageId=-96 SlotId=44",
+                "ItemChange@ Add Id=7401_catalog BagNum=1 in PageId=-96 SlotId=144");
+            check(Body().Contains("选角时游戏日志未开启")&&Body().Contains("返回角色选择")&&
+                !Body().Contains("冰锥术")&&!Body().Contains("散射")&&!Body().Contains("主技能连法")&&view.Growth().Main==null,
+                "late logging explains recovery without treating catalog entries or slot counts as equipped");
+            Append("ItemChange@ Add Id=7432_test BagNum=1 in PageId=-6 SlotId=103",
+                "ItemChange@ Add Id=7087_test BagNum=1 in PageId=-6 SlotId=5");
+            check(Body().Contains("第 1 栏 · 辅助 3 附加冰冷伤害")&&Body().Contains("第 5 栏 聚焦")&&
+                Body().Contains("已读 2 个槽位")&&!Body().Contains("缺少技能栏记录")&&view.Growth().Main==null,
+                "show confirmed support and utility slots while the output is unknown");
+            Append("MsgMgr@:Show MsgValue = 技能【冰锥术】已升到6级",
+                "MsgMgr@:Show MsgValue = 技能【散射】已升到6级","MsgMgr@:Show MsgValue = 技能【凛冽冰冻】已升到6级");
+            check(view.Growth().Main is {Id:7065,Slot:0,Links.Length:0}&&Body().Contains("连接待核对")&&
+                !Body().Contains("未连主输出")&&Body().Contains("返回角色选择")&&!view.Growth().SkillHint.Contains("可试散射"),
+                "an upgrade enables the planner without claiming known supports are disconnected");
+            Append("NetGame LogoutDone","PlayerIdTrace@SelectRoleNetMgr:_UserLoginStep3 buildLoginParm playerId=111",
+                "----Socket RecvMessage STT----GetPlayerData----SynId = 12","+player+Level [25]");
+            var loading=view.data.Role;
+            check(!Body().Contains("冰锥术")&&!Body().Contains("选角时游戏日志未开启"),"an incoming login clears the previous build");
+            Append("+skillLayout+slots+1+key [1]","+skillLayout+slots+1+value+skillId [7065_a]",
+                "+skillLayout+slots+2+key [101]","+skillLayout+slots+2+value+skillId [7401_a]",
+                "+skillLayout+slots+3+key [102]","+skillLayout+slots+3+value+skillId [7412_a]",
+                "+skillLayout+slots+4+key [103]","+skillLayout+slots+4+value+skillId [7432_a]","----Socket RecvMessage End----");
+            check(loading!=view.data.Role&&loading.Revision==view.data.Role.Revision&&Body().Contains("冰锥术")&&
+                Body().Contains("3 个已连")&&!Body().Contains("返回角色选择")&&view.Growth().Main!.Links.SequenceEqual([7401,7412,7432]),
+                "a split login redraws the open skill page even when the role revision number is unchanged");
+        }
+        finally{view.Quit();System.IO.File.Delete(path);}
+    }
+    static void CheckPendingAlerts(Action<bool,string> check)
+    {
+        var view=new MainWindow(true);
+        try
+        {
+            var stream=new StreamLog("example.log");
+            var d=stream.Data;
+            var time=DateTime.UtcNow;
+            void Read(string line)=>d.Read($"[{time:yyyy.MM.dd-HH.mm.ss:fff}][100] {line}");
+            void Panel(params string[] values)
+            {
+                foreach(string value in values)Read("HomePointItem@ UpdateAddPanel "+value);
+            }
+            void Compare(int id,int attack,int defense)
+            {
+                Read($"AttributeMgr:Log(BaseId={id}, GoldId=0) DPS: 100 -> {attack}");
+                Read($"AttributeMgr:Log(BaseId={id}, GoldId=0) DEF: 100 -> {defense}");
+            }
+            string[] Lines()=>Find<TextBlock>(view.OverlayView()).Select(b=>b.Text).ToArray();
+            string Text()=>string.Join(" ",Lines());
+            Read("Log@ SetAllLogsOn! USE_GAME_LOG = true");
+            Read("ItemChange@ Add Id=7065_test BagNum=1 in PageId=-6 SlotId=1");
+            Read("ItemChange@ Add Id=3101_test BagNum=1 in PageId=100 SlotId=8");
+            Compare(3101,115,100);
+            Compare(1405,88,100);
+            const string talent="PlayerData:GetTalentPoint() ~= 0",contract="PlayerData:GetContractPoint() ~= 0",
+                zero="SkillSlotList == 0",bonus="TalentMgr:CheckExsitBounsTalent() == true";
+            Panel(talent,contract,"SkillSlotList == 3",zero);
+            view.BindPreview(stream);
+            time=time.AddMinutes(20);Read("idle");
+            foreach(bool folded in new[]{false,true})
+            {
+                view.prefs.Folded=folded;
+                var lines=Text();
+                check(lines.Contains("建议更换 1 件")&&lines.Contains("格 8")&&lines.Contains("+15%")&&
+                    lines.Contains("有天赋点可分配")&&lines.Contains("3 个技能可升级")&&lines.Contains("有契约点可分配")&&
+                    !lines.Contains("保留现装")&&!lines.Contains("#1405")&&!lines.Contains("-12%"),
+                    "only pending gains persist alongside independent point notices after idle in "+(folded?"compact":"full")+" mode");
+            }
+            view.prefs.Folded=false;
+            Panel(talent,bonus,zero);
+            check(Text().Contains("3 个技能可升级"),"one incomplete zero list cannot clear the skill notice");
+            Panel(zero);
+            check(Text().Contains("有额外天赋")&&Lines().Contains("天赋")&&!Lines().Contains("技能")&&
+                !Text().Contains("个技能可升级")&&!Text().Contains("契约点"),"finishing skills and contract leaves the talent alert intact");
+            Panel("UpdateSlotPoint","SkillSlotList == 1",zero);
+            check(!Lines().Contains("天赋")&&!Text().Contains("额外天赋")&&Text().Contains("1 个技能可升级")&&
+                Text().Contains("有技能槽可调整")&&Lines().Contains("技能"),"talent and skill notices follow their own panel flags");
+            Panel("SumPointNum == 0 Hide RootView");
+            check(!Lines().Contains("天赋")&&!Lines().Contains("技能")&&!Text().Contains("可调整")&&Text().Contains("建议更换"),
+                "no passive growth hints after spending points, pending gear remains");
+            Compare(3101,100,100);
+            check(!Text().Contains("建议更换")&&!Text().Contains("面板持平")&&d.Role.CurrentTrial?.Decision=="面板持平",
+                "a flat recheck removes just the swap and remains available for inspection");
+            Compare(1405,115,100);
+            check(Text().Contains("建议更换 1 件"),"a live unlocated upgrade is visible");
+            Compare(1405,95,105);
+            check(d.Role.Swaps.Items.Count==0&&!Text().Contains("建议更换")&&!Text().Contains("按需求取舍"),
+                "a mixed new preview retires a prior unlocated improvement without showing the tradeoff");
+            Compare(3101,105,105);
+            Read("ItemChange@ Add Id=3101_test BagNum=1 in PageId=-1 SlotId=4");
+            check(!Text().Contains("建议更换")&&!Text().Contains("历史对比"),"equipping clears the pending reminder");
+            Compare(3501,100,110);Read("AttrUtils:SetPlayerLv = 28");
+            check(d.Role.Swaps.Items.Any(x=>x.Recheck)&&!Text().Contains("待复核")&&!Text().Contains("建议更换"),
+                "invalidated comparisons remain in the full list without claiming a current improvement");
+            Read("NetGame LogoutDone");
+            check(!Text().Contains("建议更换")&&!Text().Contains("可升级")&&!Text().Contains("可分配"),"logout clears live notices");
+        }
+        finally{view.Quit();}
+    }
     public static Task Check(Action<bool,string> check)
     {
         TaskCompletionSource done=new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -103,6 +222,8 @@ static class Presentation
                     try
                     {
                         CheckTalentPicks(check);
+                        CheckSkillSync(check);
+                        CheckPendingAlerts(check);
                         var view=new MainWindow(true);
                         var launchIds=Find<Button>(view).Select(System.Windows.Automation.AutomationProperties.GetAutomationId).ToArray();
                         check(launchIds.Count(x=>x=="LaunchButton")==1&&launchIds.Count(x=>x=="PlatformButton")==1,"game and platform on dashboard");

@@ -2,6 +2,9 @@ using System.Text.RegularExpressions;
 using System.Globalization;
 namespace Ember;
 
+// A completed login can replace the role between polls with the same revision number.
+internal readonly record struct CharacterStatus(Character Role,int Revision,bool? Logging,bool Offline,bool SelectedWhileOff,bool HasSnapshot,bool ReadingLogin);
+
 // Read the on-disk text only. Quantities are snapshots of a slot, not incremental payouts.
 public sealed class LogReader
 {
@@ -16,6 +19,9 @@ public sealed class LogReader
     internal ulong Selected {get;private set;}
     internal ulong SnapshotOwner {get;private set;}
     internal bool HasSnapshot {get;private set;}
+    internal bool SelectedWhileOff {get;private set;}
+    internal bool ReadingLogin=>gear!=null;
+    internal CharacterStatus Status=>new(Role,Role.Revision,Logging,Offline,SelectedWhileOff,HasSnapshot,ReadingLogin);
     internal void RestoreBuild(LogReader prior){Role.ImportBuild(prior.Role,prior.Clock);Revision++;}
     static readonly Regex Selection=Pattern(@"PlayerIdTrace@SelectRoleNetMgr:_UserLoginStep\d+\s+buildLoginParm\s+playerId=(\d{1,20})\b");
     public bool Offline {get;private set;}
@@ -179,7 +185,7 @@ public sealed class LogReader
         typedMap=false;joining=false;proto="";Offline=false;LoginGeneration++;
         recentDrops.Clear();
         if(Stats.Count>0)PreviousStats=Stats;
-        Stats=new();Role=new();snapshotGear.Clear();SnapshotOwner=0;HasSnapshot=false;
+        Stats=new();Role=new();snapshotGear.Clear();SnapshotOwner=0;HasSnapshot=false;SelectedWhileOff=false;
         slots.Clear();Gear.Clear();nextCost.Clear();exchange.Clear();
         gear=new();Revision++;
     }
@@ -203,7 +209,7 @@ public sealed class LogReader
             {
                 NewLogin();gear=null;PreviousStats=null;
             }
-            Selected=owner;Revision++;return;
+            Selected=owner;SelectedWhileOff=Logging==false;Revision++;return;
         }
         // On CN clients the startup logger closes before the gameplay logger starts
         // writing to the same file. A later switch supersedes that close marker.

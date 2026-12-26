@@ -62,6 +62,8 @@ public sealed class GrowthPlan
     public string MainName {get;}
     public bool Reference {get;}
     public string Source {get;}
+    internal bool MissingLogin {get;}
+    internal string SyncHint {get;}="";
     public string Direction {get;}
     public string[] Tags {get;}
     public static string Level(Character c,int id)=>c.SkillLevels.TryGetValue(id,out int n)?"Lv."+n:"等级待同步";
@@ -89,9 +91,15 @@ public sealed class GrowthPlan
         Main=Choices.FirstOrDefault(s=>s.Id==selected)??Choices.FirstOrDefault();
         MainName=Main==null?"主技能尚未同步":d.Prices.Name(Main.Id);
         Reference=Main!=null&&(!c.Layout().Any(x=>x.Id==Main.Id)||Main.Links.Any(id=>!c.Skills.ContainsValue(id)));
-        Source=Main==null?(d.Logging==false?"游戏日志已关闭":d.Offline?"上次游戏已结束":d.Logging==true?"日志已连接 · 缺少技能栏记录":"尚未读到技能栏"):
+        MissingLogin=d.Logging==true&&!d.Offline&&!d.HasSnapshot&&!d.ReadingLogin&&(d.SelectedWhileOff||Main==null||Reference);
+        Source=Main==null?(d.Logging==false?"游戏日志已关闭":d.Offline?"上次游戏已结束":d.ReadingLogin?"正在读取角色":
+            c.Skills.Count>0?$"已读 {c.Skills.Count} 个槽位 · 主输出待确认":d.Logging==true?"日志已连接 · 未读到主输出":"尚未读到技能栏"):
             Main.Slot==0?"本次升级记录 · 技能槽待核对":
-            Reference?(c.Leveled.Contains(Main.Id)?"本次升级记录 · 连接参考上次":"同角色上次技能栏 · 待核对"):"本次技能栏";
+            Reference?(c.Leveled.Contains(Main.Id)?"本次升级记录 · 连接参考上次":"同角色上次技能栏 · 待核对"):
+            MissingLogin?"本次技能栏 · 部分记录":"本次技能栏";
+        if(MissingLogin)
+            SyncHint=(d.SelectedWhileOff?"选角时游戏日志未开启。":"本次缺少登录时的技能栏记录。")+
+                "回到安全地点后，保持游戏日志开启，返回角色选择，再进入同一角色。焰镜会自动读取。";
         Tags=Main==null?[]:SkillTags(Main.Id);
         bool Has(string s)=>Tags.Contains(s);
         bool spell=Has("法术"),hit=Has("攻击"),pet=Has("召唤")||Has("哨卫"),dot=Has("持续")&&!Has("直射")&&!pet;
@@ -112,7 +120,8 @@ public sealed class GrowthPlan
             cold&&missile?"优先看冰冷伤害、投射物伤害和施法速度。":pet?"优先看召唤物或哨卫专用的伤害与速度。":
             dot?"优先看持续伤害和对应元素的伤害。":spell?"优先看法术伤害、技能等级和施法速度。":
             hit?"优先看攻击伤害、攻击速度和主技能的伤害类型。":"按主技能标签核对可选节点。";
-        Strategy=Main==null?"天赋与技能升级提醒会单独显示，不需要完整技能栏。":
+        Strategy=Main==null?(c.Skills.Count>0?"已读到技能槽位，暂时无法确定主输出和完整连法。":
+            "天赋和技能提醒可单独读取。技能升级时能读到名称和等级，连接关系需要技能栏记录。"):
             NeedsDefense?(goal==GrowthGoal.Survival?"优先补足生存，保留位移和回复。":"近期有死亡，优先补生存，再对比同图耗时。"):
             goal==GrowthGoal.Clear?"清图优先。先比较覆盖与移动速度，再看清完一张图的用时。":
             goal==GrowthGoal.Damage?"攻坚优先。先看适用于主技能的增伤，再比较同一精英的击杀时间。":
@@ -147,7 +156,9 @@ public sealed class GrowthPlan
         void Link(int id,string why)
         {
             if(Main.Links.Contains(id)||Supports.Any(s=>s.Id==id)||!Library.Index.TryGetValue(id,out var entry))return;
-            Supports.Add(new(id,entry.Name,c.SkillLevels.ContainsKey(id)?"已读技能  ·  未连主输出":"候选  ·  可用性待确认",why));
+            string status=!c.SkillLevels.ContainsKey(id)?"候选  ·  可用性待确认":
+                Reference||MissingLogin?"已读技能  ·  连接待核对":"已读技能  ·  未连主输出";
+            Supports.Add(new(id,entry.Name,status,why));
         }
         if(missile&&!pet&&!Has("射线")&&goal!=GrowthGoal.Damage)Link(7401,"清群试散射，留意能量消耗和实际命中。");
         if(!pet&&!dot)
@@ -165,7 +176,7 @@ public sealed class GrowthPlan
         if(Has("智械")&&Has("召唤"))Link(7496,"先核对智械类型与召唤物增益。");
         if(!pet&&!dot&&!Has("引导")&&(hit||spell)&&Supports.Count<2)
             Link(7419,"仅在技能可以暴击、且走暴击路线时比较。");
-        SkillHint=$"{MainName} {Level(c,Main.Id)}"+(Supports.Count>0&&Main.Links.Length<5?" · 可试"+Supports[0].Name:
+        SkillHint=$"{MainName} {Level(c,Main.Id)}"+(MissingLogin?" · 先核对辅助连接":Supports.Count>0&&Main.Links.Length<5?" · 可试"+Supports[0].Name:
             Main.Links.Length>=5?" · 已连 5 个，先比替换收益":" · 优先核对主技能升级");
 
         int Fit(string tag)

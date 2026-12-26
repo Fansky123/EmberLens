@@ -134,7 +134,10 @@ public sealed class SwapList
             else if(items.Find(x=>x.Trial.Signature==trial.Signature) is {Cell:not null} exact)
                 slot=exact.Cell;
         }
-        if(items.RemoveAll(x=>slot!=null&&x.Cell==slot||x.Cell==null&&x.Trial.Signature==trial.Signature)>0)Revision++;
+        // A preview without a bag cell has no instance identity. A new result
+        // for its base/unique and position supersedes the old preview only.
+        if(items.RemoveAll(x=>slot!=null&&x.Cell==slot||x.Cell==null&&x.Trial.Id==trial.Id&&x.Trial.Gold==trial.Gold&&
+            (dest==0||x.Wear==0||x.Wear==dest))>0)Revision++;
         if(!trial.Upgrade)return;
         items.Insert(0,new(trial,slot,dest));Revision++;
         if(items.Count(x=>x.Cell==null)>40)items.RemoveAt(items.FindLastIndex(x=>x.Cell==null));

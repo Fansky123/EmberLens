@@ -44,10 +44,7 @@ public partial class MainWindow
         }
         swapPages=pages;
         if(items.Length==0)return rows;
-        int fresh=items.Count(x=>!x.Recheck);
-        string label=fresh>0?"建议更换 "+fresh+" 件":"";
-        if(fresh<items.Length)label+=(fresh>0?"  ·  ":"")+"待复核 "+(items.Length-fresh)+" 件";
-        var heading=T(label,13,fresh>0?Mint:Orange,true);
+        var heading=T($"建议更换 {items.Length} 件",13,Mint,true);
         string page=pages>1?$"{swapPage+1} / {pages}":"";
         var head=passive?Cols([1,0],heading,T(page,12,White)):
             Cols([1,0],LineButton(heading,()=>OpenAt(3)),pages>1?Btn(page+"  ›",NextSwaps,false,"",true):Btn("清单",()=>OpenAt(3),false,"",true));
@@ -57,9 +54,7 @@ public partial class MainWindow
             string location=swap.Cell is int n?"格 "+n:"预览";
             var name=T(location+"  "+ItemLabel(swap),12.5,White,true);
             name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;
-            string delta=swap.Change;
-            if(swap.Recheck)delta="待复核";
-            var row=Cols([1,0],name,T(delta,12,swap.Recheck?Orange:Mint,true));
+            var row=Cols([1,0],name,T(swap.Change,12,Mint,true));
             row.ToolTip=swap.Place+"   "+swap.Part+"   "+book.Name(swap.Trial.Id)+"\n"+swap.Trial.Summary;
             rows.Put(row.Gap(top:5));
         }
