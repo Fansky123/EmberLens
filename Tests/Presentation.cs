@@ -7,7 +7,7 @@ using System.Windows.Threading;
 using System.Text;
 using Ember;
 
-static class Presentation
+static partial class Presentation
 {
     static IEnumerable<T> Find<T>(DependencyObject node) where T:DependencyObject
     {
@@ -32,6 +32,7 @@ static class Presentation
                 view.UpdateLayout();
             }
             void Click(string name)=>Tap(Find<Button>(view.Body).Single(b=>b.Content?.ToString()==name));
+            Click("手动规划");
             var prior=view.Growth().Nodes.Select(n=>n.Node.Id).ToArray();
             var before=view.data.Role.Talents.ToArray();
             var decision=view.DecisionKey();
@@ -106,6 +107,7 @@ static class Presentation
             }
             view.BindPreview(new StreamLog(path));
             view.Page(9);
+            Find<Button>(view.Body).Single(b=>b.Content as string=="手动规划").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Find<Button>(view.Body).Single(b=>b.Content as string=="技能加点助手").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Append("Log@ SetAllLogsOff! USE_GAME_LOG = false",
                 "PlayerIdTrace@SelectRoleNetMgr:_UserLoginStep3 buildLoginParm playerId=111",
@@ -113,7 +115,7 @@ static class Presentation
                 "SkillStateDataMgr@Save  SkillUseSlotList   = [1] = 3, [2] = 1",
                 "ItemChange@ Add Id=7065_catalog BagNum=1 in PageId=-96 SlotId=44",
                 "ItemChange@ Add Id=7401_catalog BagNum=1 in PageId=-96 SlotId=144");
-            check(Body().Contains("选角时游戏日志未开启")&&Body().Contains("返回角色选择")&&
+            check(Body().Contains("正常游玩即可")&&!Body().Contains("返回角色选择")&&
                 !Body().Contains("冰锥术")&&!Body().Contains("散射")&&!Body().Contains("主技能连法")&&view.Growth().Main==null,
                 "late logging explains recovery without treating catalog entries or slot counts as equipped");
             Append("ItemChange@ Add Id=7432_test BagNum=1 in PageId=-6 SlotId=103",
@@ -124,7 +126,7 @@ static class Presentation
             Append("MsgMgr@:Show MsgValue = 技能【冰锥术】已升到6级",
                 "MsgMgr@:Show MsgValue = 技能【散射】已升到6级","MsgMgr@:Show MsgValue = 技能【凛冽冰冻】已升到6级");
             check(view.Growth().Main is {Id:7065,Slot:0,Links.Length:0}&&Body().Contains("连接待核对")&&
-                !Body().Contains("未连主输出")&&Body().Contains("返回角色选择")&&!view.Growth().SkillHint.Contains("可试散射"),
+                !Body().Contains("未连主输出")&&Body().Contains("正常游玩即可")&&!Body().Contains("返回角色选择")&&!view.Growth().SkillHint.Contains("可试散射"),
                 "an upgrade enables the planner without claiming known supports are disconnected");
             Append("NetGame LogoutDone","PlayerIdTrace@SelectRoleNetMgr:_UserLoginStep3 buildLoginParm playerId=111",
                 "----Socket RecvMessage STT----GetPlayerData----SynId = 12","+player+Level [25]");
@@ -183,11 +185,11 @@ static class Presentation
             Panel(talent,bonus,zero);
             check(Text().Contains("3 个技能可升级"),"one incomplete zero list cannot clear the skill notice");
             Panel(zero);
-            check(Text().Contains("有额外天赋")&&Lines().Contains("天赋")&&!Lines().Contains("技能")&&
+            check(Text().Contains("有额外天赋")&&Text().Contains("有天赋点")&&!Text().Contains("升技能")&&
                 !Text().Contains("个技能可升级")&&!Text().Contains("契约点"),"finishing skills and contract leaves the talent alert intact");
             Panel("UpdateSlotPoint","SkillSlotList == 1",zero);
-            check(!Lines().Contains("天赋")&&!Text().Contains("额外天赋")&&Text().Contains("1 个技能可升级")&&
-                Text().Contains("有技能槽可调整")&&Lines().Contains("技能"),"talent and skill notices follow their own panel flags");
+            check(!Text().Contains("有天赋点")&&!Text().Contains("额外天赋")&&Text().Contains("1 个技能可升级")&&
+                Text().Contains("有技能槽可调整")&&Text().Contains("升技能"),"talent and skill notices follow their own panel flags");
             Panel("SumPointNum == 0 Hide RootView");
             check(!Lines().Contains("天赋")&&!Lines().Contains("技能")&&!Text().Contains("可调整")&&Text().Contains("建议更换"),
                 "no passive growth hints after spending points, pending gear remains");
@@ -224,6 +226,7 @@ static class Presentation
                         CheckTalentPicks(check);
                         CheckSkillSync(check);
                         CheckPendingAlerts(check);
+                        await CheckGuidedSteps(check);
                         var view=new MainWindow(true);
                         var launchIds=Find<Button>(view).Select(System.Windows.Automation.AutomationProperties.GetAutomationId).ToArray();
                         check(launchIds.Count(x=>x=="LaunchButton")==1&&launchIds.Count(x=>x=="PlatformButton")==1,"game and platform on dashboard");
@@ -261,6 +264,9 @@ static class Presentation
                         check(Hints().Contains("2 个技能可升级")&&Hints().Contains("斥候紧身衣")&&Hints().Contains("抄写员护手"),"compact overlay retains both items and growth alerts");
                         view.prefs.Folded=false;
                         view.Page(9);
+                        check(view.Guided&&PageText().Contains("为什么先做这一步")&&!PageText().Contains("备选")&&
+                            !Find<Button>(view.Body).Any(b=>b.Content?.ToString() is "清图" or "攻坚"),"one novice step before manual build selection");
+                        Click("手动规划");
                         check(Find<TextBlock>(view).Any(t=>t.Text=="下一点怎么投"),"talent planner opens");
                         Click("清图");
                         check(view.Growth().Nodes[0].Node.Id==30020200,"goal changes regenerate talent suggestions");

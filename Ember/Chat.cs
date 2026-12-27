@@ -11,7 +11,7 @@ public partial class MainWindow
     int questionArticle;
     internal string Snapshot(bool automatic=false)=>Coach.Context(data,sample,prefs.Build,automatic?"":before,automatic?"":after,prefs.Budget,
         automatic?report:new Report(SelectedRuns(),book),!automatic&&focusId>0?tape.Get(focusId,days,book):null,
-        automatic?0:questionArticle,!automatic&&materials.Any()?Guidance.Craft(materials,book,prefs.Budget,data.Role.CurrentTrial):"",focusSkill,
+        automatic?0:questionArticle,!automatic&&materials.Any()?Guidance.Craft(materials,book,prefs.Budget,data.Role.CurrentTrial):"",automatic?0:focusSkill,
         !sample&&!automatic&&prefs.UseHistory&&prefs.ShareHistory?Memory()?.Text:null);
     void PreviewQuestion()
     {
@@ -32,7 +32,7 @@ public partial class MainWindow
     void Chat()
     {
         Body.Put(Panel(AutoControls(),16).Gap(bottom:14));
-        var left=V(Header("开荒与流派",Badge("离线免费",true)),Divider());
+        var left=V(Header(prefs.LiveCoach?"现在做什么":"开荒与流派",Badge(OnlineReady?"AI 带练":"本地免费",true)),Divider());
         var guide=V();
         var included=T("",13,Mint,true);
         var available=T("",13,Muted);
@@ -56,10 +56,14 @@ public partial class MainWindow
             guide.Children.Clear();
             if(prefs.LiveCoach)
             {
-                var advice=LiveAdvice.For(data,report,Growth(),VisibleSwaps(),prefs.ShowGrowth,prefs.Budget);
-                guide.Put(T("现在 · "+advice.Stage,15,Mint,true),WrapText(advice.Action,White).Gap(top:5));
-                if(advice.Farm!="")guide.Put(WrapText("刷图   "+advice.Farm,White).Gap(top:5));
-                guide.Put(Divider());
+                var route=RouteForCoach();
+                if(AwaitingCoach(route)){guide.Put(Thinking(route));return;}
+                var choice=CurrentStep(route);var move=choice.Move;
+                guide.Put(T((IsOnlineStep(choice)?"AI 已选":"本地建议")+"  ·  "+move.Stage,14,Mint,true),
+                    T(move.Title,19,White,true).Gap(top:7),WrapText(move.Instruction,White).Gap(top:7),
+                    WrapText(choice.Reason,Orange).Gap(top:10),WrapText(move.Check).Gap(top:8),
+                    Btn("查看这一步",()=>PlanMode(false)).Gap(top:12));
+                return;
             }
             foreach(var tip in Guidance.For(data,report,prefs.Budget))guide.Put(T(tip.Title,14,Orange,true).Gap(bottom:4),WrapText(tip.Text,White).Gap(bottom:12));
             guide.Put(Title("刷图建议").Gap(bottom:7),WrapText(report.Advice(book)[0]));
@@ -75,7 +79,7 @@ public partial class MainWindow
             T(SendTerms(),13,Muted).Gap(top:4),
             Divider(),Cols([1,0],included,Btn("预览摘要",PreviewQuestion,false,"",true)),
             available.Gap(top:2),
-            new WrapPanel().With(Preset("开荒带路","根据等级、技能连接和装备，告诉我下一步做什么，列出优先三项。"),Preset("优化收益","哪些地图净收益更稳定？帮我制定下一组刷图对照方案。").Gap(8),
+            new WrapPanel().With(Preset("开荒带路","我是新手。结合等级、技能连接、天赋和背包里的装备，只告诉我现在最值的一步，在哪点、怎么点、怎样确认有效。"),Preset("优化收益","哪些地图净收益更稳定？帮我制定下一组刷图对照方案。").Gap(8),
                 Preset("分析换装","结合这些词条、面板和预算，我应该怎么换装？").Gap(8),
                 Preset("诊断生存","根据面板和死亡记录，哪些生存属性应优先排查？").Gap(8)).Gap(top:13,bottom:11),
             ask);
@@ -83,7 +87,9 @@ public partial class MainWindow
             right.Put(Cols([1,0],new Image{Source=image,Height=103,HorizontalAlignment=HorizontalAlignment.Left},
                 Btn("移除截图",()=>{image=null;Draw();})).Gap(top:9));
         var send=Btn(cancel==null?(image==null?"发送给 AI":"连同截图发送"):"取消请求",async ()=>{
-            if(cancel==null)await Submit();else cancel.Cancel();
+            if(cancel==null)await Submit();
+            else if(autoInFlight){StopAuto();coachNotice="已取消带练，请按实际账单核对用量。";}
+            else cancel.Cancel();
         },true);
         var tools=Row();
         if(!useWallet)tools.Put(Btn("粘贴截图",Paste,false,"\uE77F"));

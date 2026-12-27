@@ -144,9 +144,9 @@ static class Coverage
         check(FactSheet.All[7401].Keywords.Contains("+2 投射物")&&FactSheet.All[7406].Keywords.Contains("抛射")&&FactSheet.All[-111].Keywords.Contains("冰能量"),"skill and hero effects");
         check(Guidance.Craft(new Dictionary<int,int>{{6007,3}},b,10,null).Contains("超过预算")&&Guidance.Craft(new Dictionary<int,int>{{3001,1}},b,50,null).Contains("缺价"),"budget and missing-price safeguards");
         var gate=new TriggerGate();
-        check(!gate.Allow("A",now,false)&&gate.Allow("A",now,true)&&!gate.Allow("B",now.AddSeconds(4),true)&&!gate.Allow("A",now.AddMinutes(2),true),"automatic opt-in, cooldown and repeated decision guard");
-        for(int i=1;i<=12;i++)gate.Allow(i.ToString(),now.AddMinutes(i+2),true);
-        check(gate.Sent==13,"automatic requests continue after the tenth decision");
+        check(!gate.Allow("A",false)&&gate.Allow("A",true)&&!gate.Allow("A",true)&&gate.Allow("B",true)&&gate.Allow("A",true),"automatic opt-in, immediate changes and repeated decision guard");
+        for(int i=1;i<=12;i++)gate.Allow(i.ToString(),true);
+        check(gate.Sent==15,"automatic requests continue after the tenth decision");
         var sample=Preview.Build();var tmp=Directory.CreateTempSubdirectory("ember-history-");
         try
         {

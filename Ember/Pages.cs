@@ -75,7 +75,7 @@ public partial class MainWindow
             OverlayOptions().Gap(top:16),TrayOptions().Gap(top:16),
             Panel(V(Title("统计口径"),WrapText("净收益 = 已计价掉落 − 开图消耗 − 预计手续费。仅对非初火源质掉落模拟卖出扣费。默认 0%，实际费率请按游戏调整。低于 30 秒不估算时薪。所有地图按最新有效报价重算。").Gap(top:11),Divider(),
                 T("焰镜   ·   独立制作的非官方工具",12,Muted))).Gap(top:16)).Gap(right:15),
-            Panel(V(Header("自备 API",Badge("密钥仅本次有效",true)),WrapText("兼容 Chat Completions。保存可用的接口后，实时教练开启时会按变化发送摘要，每分钟最多一次。服务商可能按用量计费。").Gap(top:10),
+            Panel(V(Header("自备 API",Badge("密钥仅本次有效",true)),WrapText("兼容 Chat Completions。实时教练开启时，保存可用的接口会立即发送角色摘要并开始 AI 带练。升级、加点和换装等关键变化会重新分析，服务商可能按次计费。").Gap(top:10),
                 ManualOnlyOption(false).Gap(top:9),
                 T("接口地址",13,Muted).Gap(top:13,bottom:6),url,T("模型",13,Muted).Gap(top:13,bottom:6),model,
                 T("API Key",13,Muted).Gap(top:13,bottom:6),password,

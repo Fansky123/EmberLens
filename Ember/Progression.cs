@@ -42,6 +42,7 @@ public sealed class GrowthPlan
     public Socket[] Choices {get;}
     public readonly List<GrowthStep> Upgrades=[],Supports=[];
     public readonly List<NodeOption> Nodes=[];
+    internal readonly List<NodeOption> CoachNodes=[];
     public int[] Boards {get;}
     public int[] Preferred {get;}
     public string Strategy {get;}
@@ -61,6 +62,8 @@ public sealed class GrowthPlan
     public bool NeedsDefense {get;}
     public string MainName {get;}
     public bool Reference {get;}
+    internal bool PriorUpgrade {get;}
+    internal bool PriorOnly {get;}
     public string Source {get;}
     internal bool MissingLogin {get;}
     internal string SyncHint {get;}="";
@@ -70,7 +73,7 @@ public sealed class GrowthPlan
 
     static string[] SkillTags(int id)=>(Library.Index.GetValueOrDefault(id)?.Tags??"")
         .Split('、',StringSplitOptions.RemoveEmptyEntries);
-    static bool IsOutput(int id)
+    internal static bool IsOutput(int id)
     {
         var tags=SkillTags(id);
         if(tags.Any(t=>t is "辅助" or "光环" or "位移" or "回复" or "灵药" or "诅咒" or "防护" or "激发" or "触发"))return false;
@@ -88,18 +91,25 @@ public sealed class GrowthPlan
         var c=d.Role;
         var layout=c.PlanningLayout().ToArray();
         Choices=Outputs(c,layout);
+        if(Choices.Length==0&&c.EarlierOutput>0&&!c.SlotsReset)
+        {
+            Choices=[new(0,c.EarlierOutput,[])];
+            PriorUpgrade=true;
+        }
         Main=Choices.FirstOrDefault(s=>s.Id==selected)??Choices.FirstOrDefault();
         MainName=Main==null?"主技能尚未同步":d.Prices.Name(Main.Id);
         Reference=Main!=null&&(!c.Layout().Any(x=>x.Id==Main.Id)||Main.Links.Any(id=>!c.Skills.ContainsValue(id)));
+        PriorOnly=Reference&&Main!=null&&!c.Leveled.Contains(Main.Id)&&!c.Layout().Any(x=>x.Id==Main.Id);
         MissingLogin=d.Logging==true&&!d.Offline&&!d.HasSnapshot&&!d.ReadingLogin&&(d.SelectedWhileOff||Main==null||Reference);
         Source=Main==null?(d.Logging==false?"游戏日志已关闭":d.Offline?"上次游戏已结束":d.ReadingLogin?"正在读取角色":
             c.Skills.Count>0?$"已读 {c.Skills.Count} 个槽位 · 主输出待确认":d.Logging==true?"日志已连接 · 未读到主输出":"尚未读到技能栏"):
-            Main.Slot==0?"本次升级记录 · 技能槽待核对":
+            PriorUpgrade?"同角色上次升级 · 仅供参考":Main.Slot==0?"本次升级记录 · 技能槽待核对":
             Reference?(c.Leveled.Contains(Main.Id)?"本次升级记录 · 连接参考上次":"同角色上次技能栏 · 待核对"):
             MissingLogin?"本次技能栏 · 部分记录":"本次技能栏";
         if(MissingLogin)
-            SyncHint=(d.SelectedWhileOff?"选角时游戏日志未开启。":"本次缺少登录时的技能栏记录。")+
-                "回到安全地点后，保持游戏日志开启，返回角色选择，再进入同一角色。焰镜会自动读取。";
+            SyncHint=(PriorUpgrade?"同角色上次升过"+MainName+"，尚未确认本局装备。":
+                Main==null?"已连接游戏，技能栏尚未完整写入。":"已按现有记录给出建议。")+
+                "正常游玩即可，升级或换技能后会自动更新。";
         Tags=Main==null?[]:SkillTags(Main.Id);
         bool Has(string s)=>Tags.Contains(s);
         bool spell=Has("法术"),hit=Has("攻击"),pet=Has("召唤")||Has("哨卫"),dot=Has("持续")&&!Has("直射")&&!pet;
@@ -220,7 +230,8 @@ public sealed class GrowthPlan
                 options.Add((rank,new(n,current,spent,reason)));
             }
         }
-        Nodes.AddRange(options.OrderByDescending(x=>x.Rank).ThenBy(x=>x.Option.Node.Id).Select(x=>x.Option)
-            .DistinctBy(x=>x.Node.Effect).Take(4));
+        CoachNodes.AddRange(options.OrderByDescending(x=>x.Rank).ThenBy(x=>x.Option.Node.Id).Select(x=>x.Option)
+            .DistinctBy(x=>x.Node.Effect).Take(12));
+        Nodes.AddRange(CoachNodes.Take(4));
     }
 }

@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const root = fs.realpathSync(path.resolve(__dirname, '..'));
 const version = fs.readFileSync(path.join(root, 'Ember/Ember.csproj'), 'utf8').match(/<Version>([\d.]+)<\/Version>/)[1];
 const files = new Set(['.gitignore','.gitattributes','LICENSE','README.md','NOTICE.txt','docs/source.md',
-  'docs/demo/overview.png','docs/demo/market.png','docs/demo/talents.png','docs/demo/skills.png','docs/demo/roadmap.png',
+  'docs/demo/overview.png','docs/demo/market.png','docs/demo/talents.png','docs/demo/skills.png','docs/demo/roadmap.png','docs/demo/guide.png',
   'installer/EmberLens.nsi','installer/welcome.bmp','Tests/installer.py',
   'scripts/UpdateSigner/UpdateSigner.csproj','scripts/UpdateSigner/Program.cs',
   'scripts/release.cjs','scripts/source.cjs','scripts/installer.cjs','deploy/ember.caddy','deploy/ember.service',

@@ -22,9 +22,13 @@ public sealed class LogReader
     internal bool SelectedWhileOff {get;private set;}
     internal bool ReadingLogin=>gear!=null;
     internal CharacterStatus Status=>new(Role,Role.Revision,Logging,Offline,SelectedWhileOff,HasSnapshot,ReadingLogin);
-    internal void RestoreBuild(LogReader prior){Role.ImportBuild(prior.Role,prior.Clock);Revision++;}
+    internal bool SelectionBeforeLog {get;private set;}
+    internal void RestoreBuild(LogReader prior,GrowthPlan plan){Role.ImportBuild(prior,plan);Revision++;}
     static readonly Regex Selection=Pattern(@"PlayerIdTrace@SelectRoleNetMgr:_UserLoginStep\d+\s+buildLoginParm\s+playerId=(\d{1,20})\b");
     public bool Offline {get;private set;}
+    // Exit clears all live notices. Keep only the last matching session's
+    // point flags for a user-requested review in the main window.
+    internal PointAlerts? AtExit {get;private set;}
     public bool InTown {get;private set;}
     public string LastMapGuide {get;private set;}="";
     public IEnumerable<Stock> Stock=>slots.Select(x=>new Stock(x.Key.page,x.Key.slot,x.Value.id,x.Value.count));
@@ -185,7 +189,7 @@ public sealed class LogReader
         typedMap=false;joining=false;proto="";Offline=false;LoginGeneration++;
         recentDrops.Clear();
         if(Stats.Count>0)PreviousStats=Stats;
-        Stats=new();Role=new();snapshotGear.Clear();SnapshotOwner=0;HasSnapshot=false;SelectedWhileOff=false;
+        Stats=new();Role=new();snapshotGear.Clear();SnapshotOwner=0;HasSnapshot=false;SelectedWhileOff=false;AtExit=null;
         slots.Clear();Gear.Clear();nextCost.Clear();exchange.Clear();
         gear=new();Revision++;
     }
@@ -202,20 +206,25 @@ public sealed class LogReader
             if(Current is {} r&&time>r.Last)r.Last=time;
         }
         if(s.Contains("::RequestExit(")||s.Contains("exit requested",StringComparison.OrdinalIgnoreCase)||s.StartsWith("Log file closed")||s.Contains("NetGame LogoutDone"))
-        {Role.EndSession();End();session=default;Offline=true;InTown=false;prevArea=level=proto="";typedMap=joining=false;gear=null;Revision++;return;}
+        {
+            if(!Offline)AtExit=HasSnapshot&&SnapshotOwner!=0&&SnapshotOwner==Selected&&Logging==true&&
+                !ReadingLogin&&Role.Points.Any?Role.Points.Snapshot():null;
+            Role.EndSession();End();session=default;Offline=true;InTown=false;prevArea=level=proto="";typedMap=joining=false;gear=null;Revision++;return;
+        }
         if(s.Contains("PlayerIdTrace@SelectRoleNetMgr:")&&Selection.Match(s) is {Success:true} selection&&ulong.TryParse(selection.Groups[1].Value,out var owner))
         {
             if(Selected!=0&&owner!=Selected||SnapshotOwner!=0&&owner!=SnapshotOwner)
             {
                 NewLogin();gear=null;PreviousStats=null;
             }
+            SelectionBeforeLog=Role.Leveled.Count==0&&Role.Skills.Count==0&&LoginGeneration==0;
             Selected=owner;SelectedWhileOff=Logging==false;Revision++;return;
         }
         // On CN clients the startup logger closes before the gameplay logger starts
         // writing to the same file. A later switch supersedes that close marker.
         if(s.Contains("Log@ SetAllLogsOn! USE_GAME_LOG = true"))
         {
-            Logging=true;Offline=false;Revision++;return;
+            Logging=true;Offline=false;AtExit=null;Revision++;return;
         }
         if(s.Contains("Log@ SetAllLogsOff! USE_GAME_LOG = false"))
         {
@@ -228,7 +237,7 @@ public sealed class LogReader
         if(!HasSnapshot&&Role.Trait==0&&s.TrimEnd().EndsWith("Loading@ PreLoadHeroId = 5001",StringComparison.Ordinal))
         {
             // The CN loading screen uses the purchase/trait ID, not the base HeroId.
-            Role.Trait=5001;Role.Changed();Revision++;return;
+            Role.Trait=5001;Role.CheckEarlierRole();Role.Changed();Revision++;return;
         }
         if(gear!=null)
         {

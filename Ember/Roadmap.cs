@@ -45,7 +45,7 @@ internal record Roadmap(string Target,PlanStep[] Steps,Investment[] Upgrades,str
         var shape=g.Main==null?"先确定主输出":core+"  ·  "+target;
         var plan=new[]{
             new PlanStep("确定主输出",equipped?"技能栏已确认":g.Source,equipped?$"{core}  ·  {GrowthPlan.Level(d.Role,g.Main!.Id)}。{g.Direction}":
-                g.MissingLogin?g.SyncHint:g.Main==null?"选择角色并开启本地日志，装上输出技能后查看技能栏。":"先在游戏里确认「"+core+"」已装备，当前记录不足以确认全部连接。",equipped),
+                g.MissingLogin?g.SyncHint:g.Main==null?"开启游戏本地日志后，按主输出的升级标记进行强化。":"先在游戏里确认「"+core+"」已装备，当前记录不足以确认全部连接。",equipped),
             new PlanStep("搭配辅助",links!=""?"已连 "+links:"待确认连接",support!=""?"可对比 "+support+"。"+g.Supports[0].Action:"对照主技能标签检查辅助，保留位移和回复。",links!=""),
             new PlanStep("规划天赋",g.Spent>0?$"已读 {g.Spent} 点":"待同步",boards==""?g.TalentHint:"目标板参考 "+boards+"。有余点时，"+g.TalentHint+"。",g.Boards.Intersect(g.Preferred).Any()&&g.Spent>0&&!d.Role.Points.Talent),
             new PlanStep("筛选换装",defense?"优先生存":"优先输出",equip,false),

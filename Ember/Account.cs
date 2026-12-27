@@ -29,7 +29,7 @@ public partial class MainWindow
         {
             accountBusy=false;
             if(!member.SignedIn){useWallet=false;ledger=null;orders=null;pendingOrder=pendingPayment="";walletView=0;walletPage=1;StopAuto();}
-            if(!disposed&&tab is 8 or 4)Draw();
+            if(!disposed&&tab is 8 or 4 or 9)Draw();
         }
     }
     void Account()
@@ -98,7 +98,7 @@ public partial class MainWindow
                 StopAuto();useWallet=false;AccountAction(()=>member.SelectModel(tier),"模型已更新，请确认费率后启用平台。");
             },p.User.Choice==tier)),T(rate?.Line??"等待费率",13,Muted).Gap(top:4,bottom:10));
         }
-        models.Put(WrapText("以上为元 / 百万 Token，按实际用量计费。启用后提问直接发送。实时教练开启时也会按变化发送摘要，每分钟最多一次。"),
+        models.Put(WrapText("以上为元 / 百万 Token，按实际用量计费。实时教练开启时，启用平台会立即发送角色摘要并开始 AI 带练。每次升级、加点和换装等关键变化都会重新分析并计费。"),
             ManualOnlyOption(true).Gap(top:9),
             Btn(useWallet?"切换到自备 API":"启用平台模型",()=>{
                 if(!useWallet&&!member.Available){Tell("请检查平台模型状态和可用余额。");return;}

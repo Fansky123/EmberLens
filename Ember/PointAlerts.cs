@@ -16,6 +16,7 @@ public sealed class PointAlerts
     public string TalentLabel=>Talent?(Bonus?"有天赋点 · 有额外天赋":"有天赋点可分配"):Bonus?"有额外天赋可选":"";
     public string SkillLabel=>Skills>0?$"{Skills} 个技能可升级":Slot?"有技能槽可调整":"";
     public string Summary=>string.Join("   ·   ",new[]{TalentLabel,SkillLabel}.Where(x=>x.Length>0));
+    internal PointAlerts Snapshot()=>(PointAlerts)MemberwiseClone();
 
     int lists,firstCount;
     bool talent,bonus,slot,contract,collecting;

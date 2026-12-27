@@ -43,7 +43,10 @@ public partial class MainWindow
             btn.Padding=new(16,13,16,13);btn.Background=ColorOf("#20283B");btn.ToolTip=sub;
             return btn;
         }
-        Body.Put(Cols([1,1],Link("成长规划",build,Orange,()=>Page(10)).Gap(right:6),Link("搬砖日报",best.Next,Mint,ShowDay).Gap(6)).Gap(top:12));
+        var route=RouteForCoach();
+        var coach=Guided||OnlineReady?Link(OnlineReady?"AI 带练":"下一步",AwaitingCoach(route)?"正在选择下一步":CurrentStep(route).Move.Short,Orange,()=>PlanMode(false)):
+            Link("成长规划",build,Orange,()=>Page(10));
+        Body.Put(Cols([1,1],coach.Gap(right:6),Link("搬砖日报",best.Next,Mint,ShowDay).Gap(6)).Gap(top:12));
     }
     void RoadmapPage()
     {

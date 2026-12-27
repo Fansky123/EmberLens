@@ -104,7 +104,7 @@ public partial class MainWindow:Window
         cancel?.Cancel();reply="";image=null;question="";before="";after="";comparison="";selection=-1;
         filter="";pricePage=0;priceScope=0;focusId=0;
         statFilter="";pastStats=false;materials.Clear();range=0;statsView=0;wikiQuery="";wikiId=0;
-        ResetDecision();questionArticle=0;lastUsage="";alertNote="";
+        ResetDecision();ResetSteps();questionArticle=0;lastUsage="";alertNote="";
         focusSkill=0;growthGoal=GrowthGoal.Balanced;growthCache=null;growthKey=null;upgradeGate=new();newestSwap=null;swapPages=0;
     }
     void Demo()
@@ -233,7 +233,7 @@ public partial class MainWindow:Window
         updateView=null;
         foreach(int i in new[]{0,6,9,4,3,1,2,7})
         {
-            int t=i;var btn=Btn(sections[i],()=>Page(t),false,"",true);
+            int t=i;var btn=Btn(sections[i],()=>{if(t==9&&prefs.LiveCoach)PlanMode(false);else Page(t);},false,"",true);
             bool on=t==tab||t==9&&tab==10;
             btn.Background=ColorOf(on?"#3D2C28":"#161B2A");btn.Foreground=ColorOf(on?Orange:Muted);
             btn.Padding=new(8,9,8,9);btn.FontSize=13;

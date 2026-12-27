@@ -77,14 +77,13 @@ public static class Guidance
 }
 public sealed class TriggerGate
 {
-    readonly Queue<string> seen=[];
-    DateTime next;
+    string previous="";
+    public void Invalidate()=>previous="";
+    public void Reset(){Invalidate();Sent=0;}
     public int Sent {get;private set;}
-    public bool Allow(string key,DateTime now,bool enabled)
+    public bool Allow(string key,bool enabled)
     {
-        if(!enabled||key.Length==0||now<next||seen.Contains(key))return false;
-        if(seen.Count>=64)seen.Dequeue();
-        seen.Enqueue(key);
-        Sent++;next=now.AddSeconds(60);return true;
+        if(!enabled||key.Length==0||previous==key)return false;
+        previous=key;Sent++;return true;
     }
 }

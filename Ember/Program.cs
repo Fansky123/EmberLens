@@ -116,6 +116,7 @@ public partial class MainWindow
         if(input!=null)
         {
             BindPreview(input);SaveFrame("live",1160,820);SaveOverlay();
+            Page(9);SaveFrame("guide",1160,820);SaveFrame("guide-small",940,620);
             feedInfo=book.Synced==default?"未联网":"已同步易火行情";
             Page(2);SaveFrame("prices",1160,820);SaveFrame("prices-small",940,620);
             priceScope=1;Page(2);SaveFrame("held",1160,820);

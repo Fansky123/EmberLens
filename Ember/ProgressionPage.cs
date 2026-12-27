@@ -25,12 +25,13 @@ public partial class MainWindow
     }
     void OpenGrowth(bool skills)
     {
-        growthSkills=skills;Page(9);
+        growthSkills=skills;manualPlan=prefs.LiveCoach;Page(9);
     }
     string GrowthHeading()
     {
         var g=Growth();var c=data.Role;
         if(g.Main==null)return c.Trait>0?c.Title:c.Level>0?"角色已识别":"技能栏尚未同步";
+        if(g.PriorUpgrade)return g.MainName+" · 上次升级";
         return g.Reference?g.MainName+(c.Leveled.Contains(g.Main.Id)?" · 本次升级":" · 上次技能栏"):
             g.Main.Id==c.Layout().FirstOrDefault()?.Id?c.Direction(book):g.MainName+" · 主输出";
     }
@@ -55,6 +56,7 @@ public partial class MainWindow
     }
     void GrowthPage()
     {
+        if(Guided){GuidedPage();return;}
         var g=Growth();var c=data.Role;
         Button Switch(string text,bool active,Action set)
         {
@@ -64,6 +66,7 @@ public partial class MainWindow
         }
         var tabs=Row(Switch("天赋助手",!growthSkills,()=>growthSkills=false),
             Switch("技能加点助手",growthSkills,()=>growthSkills=true),Btn("成长规划  ›",()=>Page(10)).Gap(bottom:5));
+        if(prefs.LiveCoach)tabs.Put(Btn("返回带练",()=>PlanMode(false),false,"",true).Gap(7,bottom:5));
         var goals=Row();
         foreach(var (mode,label) in new[]{(GrowthGoal.Balanced,"均衡"),(GrowthGoal.Clear,"清图"),(GrowthGoal.Damage,"攻坚"),(GrowthGoal.Survival,"生存")})
             goals.Put(Switch(label,growthGoal==mode,()=>growthGoal=mode));
@@ -71,7 +74,7 @@ public partial class MainWindow
         AddPointBanner(true);
         var banner=V(Cols([1,0],T((c.Level>0?"Lv."+c.Level+"    ":"")+g.MainName+(g.Main!=null?"   ·   "+GrowthPlan.Level(c,g.Main.Id):""),21,White,true),
             Badge(data.Offline?"上次游戏":g.Source,!data.Offline&&!g.Reference&&!g.MissingLogin&&g.Main!=null)),WrapText(g.Strategy,Muted).Gap(top:8));
-        if(g.Reference&&c.EarlierAt!=default)
+        if(g.Reference&&g.Main?.Slot>0&&c.EarlierAt!=default)
             banner.Put(T($"技能连接参考同一角色 {c.EarlierAt.ToLocalTime():MM-dd HH:mm} 的记录。本次技能调整和升级记录优先。",13,Orange).Gap(top:7));
         if(c.Leveled.Count>0)
         {

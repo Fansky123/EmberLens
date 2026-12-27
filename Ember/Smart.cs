@@ -12,8 +12,8 @@ public partial class MainWindow
 {
     Action? refreshGuide;
     readonly TriggerGate gate=new();
-    bool autoInFlight;
-    string lastDecision="",autoReply="",autoKey="",lastUsage="",pendingPrompt="",autoConsent="";
+    bool autoInFlight,pendingDecision;
+    string lastDecision="",autoKey="",lastUsage="",autoConsent="";
     DateTime decisionAfter;
     string InputKey()=>DecisionKey()+"|"+data.Role.Revision+"|"+string.Join('|',before,after,prefs.Build,prefs.Budget?.ToString(),prefs.UseHistory.ToString(),prefs.ShareHistory.ToString(),prefs.ForgetBefore.Ticks.ToString(),range.ToString(),focusId.ToString(),questionArticle.ToString(),days.ToString(),string.Join(',',materials.OrderBy(x=>x.Key)));
     string ServiceVersion()=>useWallet?$"{member.Endpoint}|{member.Current?.User.ID}|{member.Current?.Quote}|{ActiveModel}":prefs.Endpoint+"|"+prefs.Model;
@@ -42,15 +42,16 @@ public partial class MainWindow
     bool OnlineReady=>prefs.LiveCoach&&!prefs.ManualAIOnly&&autoConsent!=""&&autoConsent==ServiceVersion()&&(!useWallet||member.Available);
     void ResetDecision()
     {
-        pendingPrompt=autoKey=autoReply=lastDecision="";previousTrial=null;
+        autoKey=lastDecision=coachNotice="";onlineChoice=null;pendingDecision=false;
+        gate.Invalidate();
         if(autoInFlight)cancel?.Cancel();
     }
-    void StopAuto(){autoConsent="";ResetDecision();}
+    void StopAuto(){autoConsent="";reviewExit=false;ResetDecision();}
     void SetLiveCoach(bool enabled)
     {
         prefs.LiveCoach=enabled;
         StopAuto();Save();
-        if(enabled)EnableOnlineCoach();
+        if(enabled){manualPlan=false;EnableOnlineCoach();}
         UpdateOverlay();
         if(tab==4)Draw();
     }
@@ -59,7 +60,7 @@ public partial class MainWindow
     void EnableOnlineCoach()
     {
         if(!prefs.LiveCoach||prefs.ManualAIOnly||disposed||OnlineReady||ServiceIssue()!="")return;
-        autoConsent=ServiceVersion();lastDecision=DecisionKey();previousTrial=data.Role.CurrentTrial?.Signature;
+        ResetDecision();gate.Reset();autoConsent=ServiceVersion();manualPlan=false;
     }
     CheckBox ManualOnlyOption(bool wallet)
     {
@@ -80,56 +81,54 @@ public partial class MainWindow
             ToolTip="跟随日志分析成长、装备与刷图收益"};
         System.Windows.Automation.AutomationProperties.SetName(toggle,"实时教练");
         toggle.Click+=(_,_)=>SetLiveCoach(toggle.IsChecked==true);
-        string status=!enabled?"已关闭":OnlineReady?"本地 + 在线":"本地 · 免费";
-        string note=!enabled?(prefs.ManualAIOnly||ServiceIssue()!=""?"自动建议已关闭。天赋点、技能和换装提醒仍独立显示。":"开启后将按变化发送摘要，每分钟最多一次，按模型用量计费。"):
-            OnlineReady?$"本机即时分析，在线按变化补充建议。每分钟最多一次，按用量计费。本次已调用 {gate.Sent} 次。":
-                "跟随日志在悬浮窗提示怎么变强、何时换装和下一张刷哪。当前只在本机分析，不限次数。";
+        string status=!enabled?"已关闭":OnlineReady?"AI 带练中":"本地 · 免费";
+        string note=!enabled?(prefs.ManualAIOnly||ServiceIssue()!=""?"自动建议已关闭。天赋点、技能和换装提醒仍独立显示。":"开启后立即分析角色，每次关键变化会发送摘要并按模型用量计费。"):
+            OnlineReady?"跟随角色变化，一次教你做一件事。":"可以先看免费建议，开启 AI 带练后由模型决定先做什么。";
         var group=V(Cols([1,0],Row(Title("实时教练"),Badge(status,enabled).Gap(12)),toggle),
             WrapText(note).Gap(top:5));
-        if(enabled&&autoReply!=""&&autoKey==DecisionKey())group.Put(WrapText(autoReply,White).Gap(top:8));
+        if(enabled)group.Put(Divider(),CoachControl());
         return group;
     }
-    string? previousTrial;
-    void ProcessDecisions()
+    void ProcessDecisions()=>_=ProcessCoach(DateTime.UtcNow);
+
+    // Coalesce the packets for one action, including multi-line talent
+    // updates. Never poll the model on elapsed time or on a UI redraw.
+    internal Task ProcessCoach(DateTime now,HttpClient? transport=null)
     {
-        if(capture||disposed||loading||sample||file==null||file.Pending||data.Busy||!prefs.LiveCoach)return;
-        if(data.Offline||data.Logging==false)
+        if(capture&&(transport==null||useWallet)||disposed||loading||sample||file==null||
+            file.Pending||data.Busy||!OnlineReady)return Task.CompletedTask;
+        var route=RouteForCoach();
+        if(!route.Active)
         {
-            pendingPrompt=autoReply=autoKey="";
-            if(autoInFlight)cancel?.Cancel();
-            return;
+            if(lastDecision!="")ResetDecision();
+            return Task.CompletedTask;
         }
-        if(!OnlineReady)return;
-        var key=DecisionKey();
+        var key=route.Key;
         if(lastDecision!=key)
         {
-            bool gear=previousTrial!=data.Role.CurrentTrial?.Signature&&data.Role.CurrentTrial!=null;
-            previousTrial=data.Role.CurrentTrial?.Signature;
-            lastDecision=key;autoKey=autoReply=pendingPrompt="";
-            if(autoInFlight)cancel?.Cancel();
-            decisionAfter=DateTime.UtcNow.AddSeconds(2);
-            pendingPrompt=gear?"根据本次装备比较，说明是否更换、换前核对什么。只给一步建议，60 字以内。":
-                "结合升级提醒、技能、死亡和装备给出最有效的一步变强建议。有定价完整的重复刷图数据时，再给出扣除成本后的下一图选择。缺价时不推算利润。总计 90 字以内。";
-            UpdateOverlay();
+            lastDecision=key;autoKey=coachNotice="";onlineChoice=null;
+            if(autoInFlight){gate.Invalidate();cancel?.Cancel();}
+            pendingDecision=true;decisionAfter=now.AddMilliseconds(650);
+            if(tab==9&&Guided)Draw();else UpdateOverlay();
         }
-        if((DateTime.UtcNow-data.Clock).TotalSeconds is <-3 or >20){pendingPrompt="";return;}
-        if(pendingPrompt==""||cancel!=null||DateTime.UtcNow<decisionAfter)return;
-        // Preserve the newest decision during cooldown instead of dropping it.
-        if(!gate.Allow(key,DateTime.UtcNow,OnlineReady))return;
-        string prompt=pendingPrompt;pendingPrompt="";
-        _=RunQuestion(Snapshot(true),prompt,key,true,null);
+        if(!pendingDecision||cancel!=null||now<decisionAfter)return Task.CompletedTask;
+        pendingDecision=false;
+        if(!gate.Allow(key,OnlineReady))return Task.CompletedTask;
+        return RunQuestion(Snapshot(true),route.Prompt(),key,true,null,transport,route);
     }
-    internal async Task RunQuestion(string context,string prompt,string signature,bool automatic,BitmapSource? picture,HttpClient? transport=null)
+    internal async Task RunQuestion(string context,string prompt,string signature,bool automatic,BitmapSource? picture,HttpClient? transport=null,CoachRoute? route=null)
     {
         int rev=requestId;var current=data;
         string inputKey=InputKey();
         var source=new CancellationTokenSource();
         string service=ServiceVersion();
-        bool Valid()=>!disposed&&rev==requestId&&current==data&&service==ServiceVersion()&&signature==DecisionKey()&&
-            (automatic?prefs.LiveCoach&&!prefs.ManualAIOnly&&autoConsent==service&&!source.IsCancellationRequested:prompt==question&&picture==image&&inputKey==InputKey());
+        bool Valid()=>!disposed&&rev==requestId&&current==data&&service==ServiceVersion()&&
+            (automatic?route!=null&&lastDecision==signature&&autoConsent==service&&!source.IsCancellationRequested&&
+                file?.Pending==false&&!data.ReadingLogin&&RouteForCoach() is {Active:true} fresh&&signature==fresh.Key:
+                signature==DecisionKey()&&prompt==question&&picture==image&&inputKey==InputKey());
         cancel=source;autoInFlight=automatic;
         if(tab==4)Draw();
-        string answer="";
+        string answer="";bool failed=false;
         try
         {
             if(useWallet)
@@ -147,11 +146,10 @@ public partial class MainWindow
             }
             if(source.IsCancellationRequested)answer="请求已取消，实际用量以服务端为准。";
         }
-        catch(OperationCanceledException){answer=source.IsCancellationRequested?"请求已取消，实际用量以服务端为准。":"请求超时，请先核对账单。";}
+        catch(OperationCanceledException){failed=true;answer=source.IsCancellationRequested?"请求已取消，实际用量以服务端为准。":"请求超时，请先核对账单。";}
         catch(Exception ex)
         {
-            answer=ex is AccountError or InvalidOperationException or ArgumentException?ex.Message:"未能获取回答，请检查当前网络和模型。";
-            if(automatic)answer+=" 在线分析暂停，继续使用本地建议。";
+            failed=true;answer=ex is AccountError or InvalidOperationException or ArgumentException?ex.Message:"未能获取回答，请检查当前网络和模型。";
         }
         finally
         {
@@ -159,14 +157,21 @@ public partial class MainWindow
             {
                 if(automatic)
                 {
-                    autoKey=signature;autoReply=answer;
-                    if(answer.EndsWith("继续使用本地建议。",StringComparison.Ordinal))autoConsent=pendingPrompt="";
+                    onlineChoice=failed?null:route!.Choose(answer);
+                    if(onlineChoice!=null)autoKey=signature;
+                    else if(failed)
+                    {
+                        StopAuto();
+                        coachNotice=answer+" 在线带练已暂停，先看本地建议。";
+                    }
+                    else coachNotice="AI 没有明确选出可执行的一步，先看本地建议。下一次变化时再分析。";
                 }
                 else reply=answer;
             }
+            else if(!disposed&&current==data&&automatic&&!source.IsCancellationRequested&&autoConsent==service&&lastDecision==signature)ResetDecision();
             else if(!disposed&&current==data&&!automatic)reply="角色、装备或问题已变化，已丢弃旧回复。实际用量以服务端为准。";
             source.Dispose();cancel=null;autoInFlight=false;
-            if(!disposed){if(tab==4||tab==8&&member.SignedIn)Draw();UpdateOverlay();}
+            if(!disposed){if(tab==4||tab==8&&member.SignedIn||automatic&&tab is 0 or 9)Draw();else UpdateOverlay();}
         }
     }
     internal Border OverlayView()
@@ -202,13 +207,31 @@ public partial class MainWindow
             void Pending(string text,bool skill)
             {
                 var line=T(text,13,Mint,true);
-                contents.Put((passive?(FrameworkElement)line:LineButton(line,()=>{growthSkills=skill;Main(9);})).Gap(top:6));
+                contents.Put((passive?(FrameworkElement)line:LineButton(line,()=>{growthSkills=skill;manualPlan=!OnlineReady;Main(9);})).Gap(top:6));
             }
             if(points.Talent||points.Bonus)Pending(points.TalentLabel,false);
             if(points.Skills>0||points.Slot)Pending(points.SkillLabel+(points.Skills>0&&points.Slot?" · 有技能槽可调整":""),true);
             if(points.Contract)contents.Put(T("有契约点可分配",13,Mint,true).Gap(top:6));
         }
         if(swaps.Length>0)contents.Put(swapRows.Gap(top:8));
+        if(Guided||OnlineReady)
+        {
+            var route=RouteForCoach();var choice=CurrentStep(route);var move=choice.Move;
+            bool online=IsOnlineStep(choice);
+            if(!loading&&!data.Offline&&file?.Pending!=true&&route.Active&&(prefs.ShowGrowth||move.Gear!=null||move.Key=="play")&&
+                (!prefs.Folded||move.Key!="play"))
+            {
+                if(AwaitingCoach(route))contents.Put(RuleLine(),T("AI 正在选择下一步",13,Orange,true));
+                else
+                {
+                    var heading=T((online?"AI 带练":"本地指导")+"  ·  "+move.Stage,13,Orange,true);
+                    var detail=Btn("看步骤",()=>{manualPlan=false;Main(9);},false,"",true);
+                    contents.Put(RuleLine(),passive?heading:Cols([1,0],heading,detail),
+                        T(move.Key=="play"?move.Instruction:move.Short,13,White,true).Gap(top:4));
+                    if(!prefs.Folded&&online)contents.Put(WrapText(choice.Reason,secondary).Gap(top:5));
+                }
+            }
+        }
         var drops=Valuable();
         if(drops.Length>0)
         {
@@ -241,18 +264,17 @@ public partial class MainWindow
             }
             if(report.Missing.Length>0)contents.Put(T($"{report.Missing.Length} 种未计价"+(data.Season<=0&&!sample?"    ·    赛季待同步":""),12,secondary).Gap(top:6));
             if(alertNote!="")contents.Put(passive?T(alertNote,13,Orange,true):LineButton(T(alertNote,13,Orange,true),()=>{marketTab=3;Main(2);}));
-            if(prefs.LiveCoach)
+            if(prefs.LiveCoach&&!Guided&&!OnlineReady)
             {
                 var advice=LiveAdvice.For(data,report,Growth(),swaps,prefs.ShowGrowth,prefs.Budget);
-                bool online=OnlineReady&&autoKey==DecisionKey()&&autoReply!="";
                 string role=GrowthHeading();
-                var heading=T((c.Level>0?$"Lv.{c.Level}  ·  ":"")+(online?"AI 建议":advice.Stage)+"    "+role,13,Orange,true);
+                var heading=T((c.Level>0?$"Lv.{c.Level}  ·  ":"")+advice.Stage+"    "+role,13,Orange,true);
                 contents.Put(RuleLine(),passive?heading:Cols([1,0],heading,Btn("详情",()=>Main(4),false,"",true)));
-                string text=online?autoReply:advice.Action;
+                string text=advice.Action;
                 contents.Put(T(text.Length>95?text[..95]+"…":text,13,White).Gap(top:4));
-                if(advice.Farm!=""&&!online)contents.Put(T("刷图    "+advice.Farm,12.5,secondary).Gap(top:6));
+                if(advice.Farm!="")contents.Put(T("刷图    "+advice.Farm,12.5,secondary).Gap(top:6));
             }
-            if(prefs.LiveCoach&&showPoints&&(points.Talent||points.Skills>0)&&Growth() is {Main:not null} g)
+            if(prefs.LiveCoach&&!Guided&&!OnlineReady&&showPoints&&(points.Talent||points.Skills>0)&&Growth() is {Main:not null} g)
             {
                 contents.Put(RuleLine());
                 void Hint(string label,string line,bool skill)

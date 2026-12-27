@@ -125,6 +125,36 @@ static class LiveChecks
             check(later.Role.EarlierSlots.Count==0&&!later.Role.Points.Any&&new GrowthPlan(later,0).Main==null,"character selection alone clears prior role context");
             File.WriteAllLines(backup,history[..^1]);
             check(new GrowthPlan(Read(who),0).Main==null,"truncated history never supplies a build");
+            string[] partial=["[2026.04.09-12.00.00:001] "+select+who,on,"AttrUtils:SetPlayerLv = 14",level,
+                "MsgMgr@:Show MsgValue = 技能【散射】已升到5级","NetGame LogoutDone"];
+            File.WriteAllLines(backup,partial);
+            var hinted=Read(who);
+            var plan=new GrowthPlan(hinted,0);
+            var step=new CoachRoute(hinted,plan,[],new Report(hinted.Runs,hinted.Prices),null,new HashSet<string>());
+            check(plan is {PriorUpgrade:true,PriorOnly:true,Main.Id:7065,Main.Slot:0,Main.Links.Length:0}&&
+                hinted.Role.SkillLevels.Count==0&&hinted.Role.Skills.Count==0&&hinted.Role.EarlierLevel==5&&
+                step.First is {Skill:7065,Historical:true}&&step.First.Title.Contains("冰锥术"),
+                "late start gives one local main skill using a unique upgrade from the same player");
+            check(!step.Prompt().Contains("冰锥术")&&!step.Prompt().Contains(who)&&
+                !Coach.Context(hinted,false,"","","").Contains("冰锥术"),"prior-only name, level and identity stay on the device");
+            check(new GrowthPlan(Read("112233"),0).Main==null&&
+                new GrowthPlan(Read(who,"ItemChange@ Delete Id=7065_test in PageId=-6 SlotId=1"),0).Main==null&&
+                new GrowthPlan(Read(who,"ItemChange@ Reset PageId=-6"),0).Main==null,"another player, a removed main and reset all suppress inferred skills");
+            hinted.Read("ItemChange@ Add Id=7052_current BagNum=1 in PageId=-6 SlotId=1");
+            check(new GrowthPlan(hinted,0) is {PriorUpgrade:false,Main.Id:7052}&&hinted.Role.EarlierOutput==0,
+                "fresh slot takes priority over the historical hint");
+            File.WriteAllLines(backup,[..partial[..^1],"ItemChange@ Add Id=7052_other BagNum=1 in PageId=-6 SlotId=2"]);
+            check(new GrowthPlan(Read(who),0).Main==null,"a second possible main in the partial session leaves the main unknown");
+            File.WriteAllLines(backup,[partial[0].Replace("04.09","03.09"),..partial[1..]]);
+            check(new GrowthPlan(Read(who),0).Main==null,"outdated prior upgrade excluded");
+            File.WriteAllLines(backup,[..partial[..^1],"AttrUtils:SetPlayerLv = 17"]);
+            check(new GrowthPlan(Read(who),0).Main==null,"higher level in prior log is incompatible with the current character");
+            File.WriteAllLines(file,["[2026.04.10-07.00.00:001] "+select+who,on]);
+            var early=new StreamLog(file);
+            early.Poll();
+            check(new GrowthPlan(early.Data,0).PriorOnly,"matching selection can recover before a delayed level packet");
+            File.AppendAllLines(file,["AttrUtils:SetPlayerLv = 15"]);early.Poll();
+            check(new GrowthPlan(early.Data,0).Main==null,"a later conflicting level invalidates prior hints");
         }
         finally{foreach(var file in tmp.GetFiles())file.Delete();tmp.Delete();}
     }

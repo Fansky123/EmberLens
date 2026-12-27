@@ -107,14 +107,19 @@ public sealed partial class Character
     static readonly Regex SkillUp=new(@"\bSkillMgr[@:].*?\bSkillId\s*=\s*(\d{1,8})(?:_[\w-]+)?\b.{0,60}?\b(?:Level|Lv)\s*=\s*(\d{1,3})\b",RegexOptions.NonBacktracking|RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     public bool Feed(string s,DateTime at)
     {
-        if(Points.Feed(s,at)){Revision++;return true;}
+        int before=Points.Skills;
+        if(Points.Feed(s,at))
+        {
+            if(Points.Skills>before||Points.Skills==0)UpgradedThisRound.Clear();
+            Revision++;return true;
+        }
         if(ReadUpgrade(s))return true;
         Swaps.Observe(s,at);
         if(s.Contains("PlayerLv")&&Lv.Match(s) is {Success:true} lv)
         {
             int n=LogReader.Number(lv.Groups[1].Value);
             if(n<=0||n>200||n==Level)return false;
-            Level=n;Changed();return true;
+            Level=n;CheckEarlierRole();UpgradedThisRound.Clear();Changed();return true;
         }
         if((s.Contains("GeniusMgr")||s.Contains("TalentMgr"))&&Node.Match(s) is {Success:true} node)
         {
@@ -127,6 +132,7 @@ public sealed partial class Character
         {
             int id=LogReader.Number(skill.Groups[1].Value),n=LogReader.Number(skill.Groups[2].Value);
             if(n is <=0 or >200||!Skills.ContainsValue(id)||SkillLevels.GetValueOrDefault(id)==n)return false;
+            if(SkillLevels.TryGetValue(id,out var oldLevel)&&n>oldLevel)UpgradedThisRound.Add(id);
             SkillLevels[id]=n;Changed();return true;
         }
         if(!s.Contains("AttributeMgr:Log")||Pair.Match(s) is not {Success:true} m)return false;
