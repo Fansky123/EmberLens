@@ -25,6 +25,10 @@ public partial class MainWindow
     }
     void OpenGrowth(bool skills)
     {
+        if(Guided)
+        {
+            ShowCoachTopic(skills?CoachTopic.Skill:CoachTopic.Talent);return;
+        }
         growthSkills=skills;manualPlan=prefs.LiveCoach;Page(9);
     }
     string GrowthHeading()
@@ -49,10 +53,11 @@ public partial class MainWindow
             string fallback=p.Known?"暂无新提醒":"正在同步";
             var row=Cols([0,1,0],T(title,14,Muted,true).Gap(right:16),
                 T(available?label:fallback,16,available?Mint:White,true),
-                Btn(skill?"看技能":"看天赋",()=>OpenGrowth(skill),false,"",true));
+                Btn(skill?"查看技能升级":"查看天赋加点",()=>OpenGrowth(skill),false,"",true)
+                    .Describe(skill?"查看技能升级":"查看天赋加点","打开加点助手，定位到对应步骤。",skill?"PointSkills":"PointTalents"));
             return Panel(row,12,available?"#153333":Base);
         }
-        Body.Put(Cols([1,1],Tile("天赋",talents,false).Gap(right:7),Tile("技能",skills,true).Gap(7)).Gap(bottom:14));
+        Body.Put(Cols([1,1],Tile("天赋",talents,false).Gap(right:7),Tile("技能",skills,true).Gap(7)).Gap(top:tab==6?12:0,bottom:tab==6?0:14));
     }
     void GrowthPage()
     {
@@ -60,7 +65,7 @@ public partial class MainWindow
         var g=Growth();var c=data.Role;
         Button Switch(string text,bool active,Action set)
         {
-            var b=Btn(text,()=>{set();Draw();Scroll.ScrollToTop();},active);
+            var b=TabButton(text,active,()=>{set();Draw();Scroll.ScrollToTop();});
             b.Padding=new(14,8,14,8);b.FontSize=14;
             return b.Gap(right:9,bottom:5);
         }
@@ -107,7 +112,7 @@ public partial class MainWindow
                 data.Logging==false||file==null?"进入角色后，在游戏设置里开启本地日志。焰镜会自动连接。":
                 "当前记录中没有可确认的主输出。正常升级或更换输出技能后，焰镜会自动更新。";
             banner.Put(Divider(),WrapText(why,White));
-            if(g.Main==null)banner.Put(Row(Btn("我的角色",()=>Page(6)),Btn("查看设置",()=>Page(5)).Gap(9)).Gap(top:12));
+            if(g.Main==null)banner.Put(Row(Btn("查看我的角色",()=>Page(6)),Btn("检查游戏连接",()=>OpenSettings(0)).Gap(9)).Gap(top:12));
         }
         Body.Put(Panel(banner,18).Gap(bottom:14));
         if(!growthSkills)DrawTalents(g,c);
@@ -176,7 +181,7 @@ public partial class MainWindow
         {
             var taken=c.Talents.Where(x=>TalentNode.All.GetValueOrDefault(x.Key)?.Board==group).OrderBy(x=>x.Key).ToList();
             info.Put(Cols([1,0],T(Library.Index[group].Name+"   ·   "+taken.Sum(x=>x.Value)+" 点",17,Orange,true),
-                Btn("查天赋板",()=>LookUp(group),false,"",true)));
+                Btn("查看天赋板详情",()=>LookUp(group),false,"",true)));
             foreach(var row in taken)
             {
                 var node=TalentNode.All[row.Key];
@@ -191,7 +196,7 @@ public partial class MainWindow
             foreach(var id in g.Preferred)
             {
                 var article=Library.Index[id];
-                info.Put(LineButton(Cols([1,0],T(article.Name,14,White,true),T(article.Tags,13,Muted)),()=>LookUp(id)).Gap(top:6));
+                info.Put(LineButton(Cols([1,0],T(article.Name,14,White,true),T(article.Tags,13,Muted)),()=>LookUp(id)).Describe("查看"+article.Name+"的天赋板详情").Gap(top:6));
             }
             info.Put(WrapText("按实际开放的天赋板选择，不需要重置已有路线。").Gap(top:9));
         }
@@ -209,7 +214,7 @@ public partial class MainWindow
                 "如可升级，先核对 Lv."+(current+1)+" 的需求。":"先核对游戏中的升级条件。";
             var line=V(Cols([1,0],T(index.ToString("00")+"    "+step.Name,16,index==1?Mint:White,true),T(step.Status,13,Orange,true)),
                 WrapText(step.Action).Gap(top:5),T(next,12,Muted).Gap(top:4));
-            order.Put(LineButton(line,()=>LookUp(step.Id),index==1),Divider());
+            order.Put(LineButton(line,()=>LookUp(step.Id),index==1).Describe("查看"+step.Name+"的技能详情","查看技能效果和当前连接。"),Divider());
         }
         order.Put(WrapText("点击技能查看效果与当前连接。可升级的技能以游戏内标记为准。"));
         var links=V(Header("主技能连法",Badge(g.Main==null||g.Main.Slot==0?"待同步":g.Main.Links.Length+(g.Reference?" 个参考连接":" 个已连"),g.Main!=null&&!g.Reference)),Divider());
@@ -221,7 +226,7 @@ public partial class MainWindow
             foreach(var step in g.Supports)
             {
                 var line=V(Cols([1,0],T(step.Name,15,White,true),T(step.Status,12,Muted)),WrapText(step.Action).Gap(top:4));
-                links.Put(LineButton(line,()=>LookUp(step.Id)).Gap(top:8));
+                links.Put(LineButton(line,()=>LookUp(step.Id)).Describe("查看"+step.Name+"的辅助效果").Gap(top:8));
             }
             if(g.Supports.Count==0)links.Put(WrapText("没有足够可靠的新增候选，先检查现有辅助是否生效。").Gap(top:9));
             links.Put(Divider(),WrapText("候选按技能标签筛选，不代表已经拥有或当前可以连接。先核对辅助限制、能量及空槽。一次只换一个辅助。"));

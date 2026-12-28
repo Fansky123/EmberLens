@@ -117,7 +117,7 @@ public partial class MainWindow
         win.Closed+=(_,_)=>{
             prefs.X=win.Left;prefs.Y=win.Top;overlay=null;newestSwap=null;overlayInput=null;overlayModeFailed=false;
             if(!disposed)prefs.RememberOverlay=false;
-            Save();refreshOverlayOptions?.Invoke();
+            Save();UpdateWindowTools();refreshOverlayOptions?.Invoke();
         };
         win.MouseLeftButtonDown+=(_,e)=>{
             if(!ClickThrough&&e.LeftButton==MouseButtonState.Pressed)win.DragMove();
@@ -126,7 +126,7 @@ public partial class MainWindow
             if(win.Top+win.ActualHeight>work.Bottom)win.Top=Math.Max(work.Top,work.Bottom-win.ActualHeight-4);
         };
         prefs.RememberOverlay=true;Save();
-        UpdateOverlay();win.Show();
+        UpdateWindowTools();UpdateOverlay();win.Show();
         // Check the final native styles after WPF's first Show as well.
         SetClickThrough(prefs.OverlayClickThrough);
     }
@@ -150,19 +150,19 @@ public partial class MainWindow
 
     Border OverlayOptions()
     {
-        var through=new CheckBox{Content="鼠标穿透，点击直接落到游戏",Foreground=ColorOf(White),FontSize=14,VerticalContentAlignment=VerticalAlignment.Center};
+        var through=new CheckBox{Content="锁定悬浮窗，鼠标穿透到游戏",Foreground=ColorOf(White),FontSize=14,VerticalContentAlignment=VerticalAlignment.Center};
         var status=T("",13,Muted);
         var percent=T("",13,Orange,true);
         var slider=new Slider{Minimum=0,Maximum=100,TickFrequency=5,SmallChange=5,LargeChange=10,IsSnapToTickEnabled=true,
             IsMoveToPointEnabled=true,Value=prefs.OverlayBackground,VerticalAlignment=VerticalAlignment.Center};
-        AutomationProperties.SetName(slider,"穿透时背景不透明度");
+        AutomationProperties.SetName(slider,"锁定时背景不透明度");
         void Refresh()
         {
             through.IsChecked=ClickThrough;
             percent.Text=prefs.OverlayBackground==0?"0% · 纯文字":prefs.OverlayBackground+"%";
             status.Text=overlayModeFailed?"切换未成功，请关闭悬浮窗后重新打开。":
                 overlayInput==null?"开启后可按悬浮窗右上角的快捷键切换。解锁后可以拖动和操作。":
-                OverlayShortcut is {} key?key+" 切换穿透。解锁后可拖动和操作悬浮窗。":
+                OverlayShortcut is {} key?key+" 锁定或解锁。解锁后可拖动和操作悬浮窗。":
                 "快捷键已被占用，可用此开关"+(TrayAvailable?"或托盘右键菜单":"")+"切换。";
             status.Foreground=ColorOf(overlayModeFailed||overlayInput!=null&&OverlayShortcut==null?Orange:Muted);
         }
@@ -175,6 +175,6 @@ public partial class MainWindow
         };
         refreshOverlayOptions=Refresh;Refresh();
         return Panel(V(Header("悬浮窗",Badge("即时保存",true)),through.Gap(top:14),status.Gap(top:9),
-            Cols([1,0],T("穿透时背景不透明度",13,Muted),percent).Gap(top:16),slider.Gap(top:8),hints.Gap(top:16)));
+            Cols([1,0],T("锁定时背景不透明度",13,Muted),percent).Gap(top:16),slider.Gap(top:8),hints.Gap(top:16)));
     }
 }

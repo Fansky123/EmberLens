@@ -106,7 +106,7 @@ public partial class MainWindow
         }
         foreach(var p in worn)
         {
-            side.Put(Divider(),Header(GearNames.Slot(p.Slot)+"  ·  当前穿戴",Badge(p.Level>0?"物等 "+p.Level:"物等未读取",p.Level>0)));
+            side.Put(Divider(),Header(GearNames.Slot(p.Slot)+(data.Offline?"  ·  上次穿戴":"  ·  当前穿戴"),Badge(p.Level>0?"物等 "+p.Level:"物等未读取",p.Level>0)));
             if(p.Base!=id&&p.Base>0)
             {
                 side.Put(T("基底    "+book.Name(p.Base),14,Mint).Gap(top:7));
@@ -116,8 +116,16 @@ public partial class MainWindow
             if(p.Mods.Count==0)side.Put(WrapText("本次日志未记录随机词缀。").Gap(top:7));
             else
             {
-                side.Put(WrapText("下列为日志记录的词缀编号和参数，具体效果请在游戏中核对。").Gap(top:7));
-                foreach(var pair in p.Mods)side.Put(WrapText(ModLabel(pair.Key)+"    "+pair.Value,White).Gap(top:5));
+                var raw=V();
+                foreach(var pair in p.Mods)raw.Put(WrapText(ModLabel(pair.Key)+"    "+pair.Value,White).Gap(top:5));
+                raw.Visibility=Visibility.Collapsed;
+                Button show=Btn("查看词条原始编号",()=>{},false,"",true);
+                show.Click+=(_,_)=>{
+                    bool open=raw.Visibility!=Visibility.Visible;
+                    raw.Visibility=open?Visibility.Visible:Visibility.Collapsed;
+                    show.Content=open?"收起原始编号":"查看词条原始编号";
+                };
+                side.Put(WrapText("日志记录了词条编号和参数。随机词条的实际效果请在游戏背包里查看。").Gap(top:7),show.Gap(top:5),raw);
             }
         }
         if(isSkill)
@@ -154,7 +162,7 @@ public partial class MainWindow
                 if(price!=null)side.Put(WrapText($"单价  {Num(price)} 火    ·    持有估值  {Num(price*held)} 火",Mint).Gap(top:6));
                 else side.Put(T("本赛季暂无有效报价",13,Muted).Gap(top:6));
                 if(id!=Book.Flame)side.Put(Btn("查看交易行情",()=>ViewQuote(id)).Gap(top:9));
-                if(CraftItems.Contains(id))side.Put(Btn("试算打造成本",()=>{craftMaterial=id;Page(3);}).Gap(top:7));
+                if(CraftItems.Contains(id))side.Put(Btn("计算打造成本",()=>{craftMaterial=id;OpenEquipment(2);}).Gap(top:7));
             }
         }
         if(a.Text!=""&&(fact==null||id is 7065 or 7401 or 7406 or 7074 or 7169))
@@ -167,7 +175,7 @@ public partial class MainWindow
                 .ThenBy(x=>Math.Abs(x.Key-id)).Take(3).ToList();
             if(peers.Count>0)side.Put(Divider(),T("同部位基底对比",14,White,true));
             foreach(var (key,item) in peers)
-                side.Put(LineButton(Cols([1,1.45],V(T(item.Name,13,White),T("需求等级 "+FactSheet.All[key].Level,12,Muted)),T(FactSheet.All[key].Keywords,13,Mint)),()=>LookUp(key)).Gap(top:4));
+                side.Put(LineButton(Cols([1,1.45],V(T(item.Name,13,White),T("需求等级 "+FactSheet.All[key].Level,12,Muted)),T(FactSheet.All[key].Keywords,13,Mint)),()=>LookUp(key)).Describe("查看"+item.Name+"的基础属性").Gap(top:4));
         }
         if(kind=="主动技能")
         {
@@ -177,7 +185,7 @@ public partial class MainWindow
             if(aux.Length>0)side.Put(Divider(),T("标签相关辅助   ·   需核对连接条件",13,Muted));
             foreach(var link in aux)side.Put(Btn(link.Name,()=>LookUp(link.Id),false,"",true));
         }
-        side.Put(Divider(),Btn("结合我的角色问教练",()=>AskAbout($"请结合百科「{a.Name}」和当前角色给出具体用法、前提条件与一个验证方法。",a.Id),true));
+        side.Put(Divider(),Btn("带到 AI 教练提问",()=>AskAbout($"请结合百科「{a.Name}」和当前角色给出具体用法、前提条件与一个验证方法。",a.Id),true));
         if(a.Path!="")side.Put(Btn("查阅编年史  ↗",()=>OpenSource(a.Source),false,"",true).Gap(top:7));
         if(fact!=null)side.Put(T("火炬编年史 SS14 参考数据，实际数值以游戏内为准。",12,Muted).Gap(top:5));
     }

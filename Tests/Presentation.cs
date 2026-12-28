@@ -68,7 +68,7 @@ static partial class Presentation
             check(Text(Preview()).Contains("第 3 列 · 第 1 行")&&Text(Preview()).Contains("已满 3/3")&&Text(Preview()).Contains("需要 9 点")&&
                 AutomationProperties.GetName(ById<System.Windows.Shapes.Ellipse>("TalentNode-30030100")).Contains("前置"),
                 "critical strike alternative shows its actual completed prerequisite and board threshold");
-            Click("查天赋板");
+            Click("查看天赋板详情");
             check(view.QuickInfo.Visibility==Visibility.Visible&&Text(view.InfoBody).Contains("知识之神"),"explicit board button still opens board details");
             Tap(view.CloseInfo);
             Click("技能加点助手");Click("天赋助手");
@@ -223,6 +223,7 @@ static partial class Presentation
                 app.Startup+=async (a,e)=>{
                     try
                     {
+                        CheckProductFlows(check);
                         CheckTalentPicks(check);
                         CheckSkillSync(check);
                         CheckPendingAlerts(check);
@@ -246,15 +247,15 @@ static partial class Presentation
                             "closing details retains the original page and controls");
                         view.Page(10);
                         check(PageText().Contains("从开荒到成型")&&PageText().Contains("换装性价比")&&PageText().Contains("死亡复盘")&&PageText().Contains("教练记忆"),"roadmap includes upgrades, death review and local habits");
-                        var daily=Find<Button>(view).Single(b=>b.Content?.ToString()=="看日报");
+                        var daily=Find<Button>(view).Single(b=>b.Content?.ToString()=="查看每日收益");
                         daily.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                        check(PageText().Contains("搬砖日报")&&PageText().Contains("本次路线建议")&&PageText().Contains("去最高时薪"),"daily route and income report accessible from roadmap");
+                        check(PageText().Contains("每日收益")&&PageText().Contains("本次路线建议")&&PageText().Contains("去掉最高后"),"daily route and income report accessible from roadmap");
                         view.Page(4);
-                        var liveSwitch=Find<System.Windows.Controls.Primitives.ToggleButton>(view).Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="实时教练");
+                        var liveSwitch=Find<System.Windows.Controls.Primitives.ToggleButton>(view).Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="实时指导");
                         check(liveSwitch.IsChecked==true&&!Find<Button>(view).Any(b=>b.Content?.ToString() is "开启自动教练" or "开启自动鉴定"),"one enabled real-time switch replaces the two buttons");
                         liveSwitch.IsChecked=false;liveSwitch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                         check(!view.prefs.LiveCoach&&!Hints().Contains("投天赋")&&Hints().Contains("建议更换 2 件"),"disabling coach preserves gear reminders");
-                        liveSwitch=Find<System.Windows.Controls.Primitives.ToggleButton>(view).Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="实时教练");
+                        liveSwitch=Find<System.Windows.Controls.Primitives.ToggleButton>(view).Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="实时指导");
                         liveSwitch.IsChecked=true;liveSwitch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                         check(view.prefs.LiveCoach&&Hints().Contains("投天赋"),"re-enable local coaching without a provider");
                         view.prefs.ShowGrowth=false;
@@ -367,7 +368,7 @@ static partial class Presentation
                         url.Text="https://provider.example.invalid/v1";
                         check(secret.Password.Length==0,"switching API origin clears the old secret");
                         secret.Password="byok-test-only";
-                        Click("保存设置");
+                        Click("保存接口设置");
                         check(!JsonSerializer.Serialize(view.prefs).Contains("byok-test-only"),"personal API key is absent from saved settings");
                         view.Page(4);
                         var byok=new Provider();
@@ -382,7 +383,7 @@ static partial class Presentation
                         Find<TextBox>(view).Single().Text="火焰抗性";
                         check(!PageText().Contains("暂未收录该条目"),"article properties are searchable");
                         Find<TextBox>(view).Single().Text="投射物分裂";
-                        Click("结合我的角色问教练");
+                        Click("带到 AI 教练提问");
                         check(view.question==CoachChecks.WikiQuestion&&Find<TextBlock>(view).Any(x=>x.Text.Contains("百科「投射物分裂」")),
                             "wiki action sets a visible question topic");
                         using(var preview=JsonDocument.Parse(view.Snapshot()))
@@ -404,9 +405,9 @@ static partial class Presentation
                             manual.Text.Contains("冰锥术")&&view.reply=="已复核","send without confirmation carries the selected article and rejects duplicate submits");
                         await view.Submit(manualClient);
                         check(manual.Calls==2&&view.reply=="已复核","repeat manual send is direct, independent of the auto cooldown");
-                        Click("诊断生存");
+                        Click("怎么少死");
                         check(!view.Snapshot().Contains("Projectile_Split"),"unrelated question preset clears the earlier wiki selection");
-                        Click("清空");await view.Submit(manualClient);
+                        Click("清空对话");await view.Submit(manualClient);
                         check(manual.Calls==2&&view.reply.Contains("输入"),"invalid draft shows inline guidance without a model call");
                         view.Page(5);
                         var only=Find<CheckBox>(view).Single(x=>x.Content?.ToString()=="仅手动提问时使用在线模型");

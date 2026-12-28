@@ -25,7 +25,7 @@ public static class Library
                 kind.Contains("技能")?"核对等级、能量与辅助条件。标签一致只能筛选候选，还要在技能界面确认能否连接。":
                 kind=="传奇装备"?"相同名称的装备可能有不同数值和特殊效果，查看交易行时逐条比对。":
                 kind is "罗盘" or "探针"?"比较投入前后，固定地图、时长与其他消耗，至少各记录三张，核对稳定收益。":
-                kind is "灰烬" or "化石" or "燃料"?"可在装备鉴定中按消耗数量试算材料费用。核对游戏打造预览，保留必要的开图预算。":
+                kind is "灰烬" or "化石" or "燃料"?"可在「装备对比 → 计算打造成本」按消耗数量试算材料费用。核对游戏打造预览，保留必要的开图预算。":
                 "可核对本次拾取、当前库存与赛季参考价。缺少有效报价时只计数量。";
             index[id]=new(id,Names.Name(id),kind,"",note,gear.Url??(kind=="传奇装备"?"Legendary_Gear":kind.Contains("技能")?"Active_Skill":kind is "灰烬" or "化石" or "燃料"?"Craft":""));
         }
@@ -122,16 +122,23 @@ public partial class MainWindow
                 wikiId=number;
                 side.Children.Clear();
                 side.Put(Title($"装备 #{wikiId}"),Divider(),WrapText($"已穿戴在{GearNames.Slot(selectedGear.Slot)}。尚无可靠中文名称，保留原编号。可粘贴游戏中的物品截图，结合流派分析。"),
-                    Btn("去教练页",()=>AskAbout($"我会附上基底 #{number} 的装备截图，请识别关键词缀并判断是否需要更换。"),true).Gap(top:12));
+                    Btn("带到 AI 教练提问",()=>AskAbout($"我会附上基底 #{number} 的装备截图，请识别关键词缀并判断是否需要更换。"),true).Gap(top:12));
             }
-            else {wikiId=0;side.Children.Clear();side.Put(WrapText("暂未收录该条目。请换一个关键词，或按物品编号搜索。"));}
-            foreach(var a in page)rows.Put(LineButton(Table([1.7,1],[a.Name,mine.Contains(a.Id)?"当前角色":a.Kind],false,mine.Contains(a.Id)?Mint:Muted,false),()=>{wikiId=a.Id;Render();},a==selected));
+            else
+            {
+                wikiId=0;side.Children.Clear();
+                if(wikiType>0&&q!="")
+                    side.Put(WrapText("当前分类没有匹配项。可保留关键词，改为搜索全部分类。"),
+                        Btn("搜索所有分类",()=>{wikiType=0;wikiPage=0;Draw();},true).Gap(top:12));
+                else side.Put(WrapText("暂未收录该条目。请换一个关键词，或按物品编号搜索。"));
+            }
+            foreach(var a in page)rows.Put(LineButton(Table([1.7,1],[a.Name,mine.Contains(a.Id)?"当前角色":a.Kind],false,mine.Contains(a.Id)?Mint:Muted,false),()=>{wikiId=a.Id;Render();},a==selected).Describe(a.Name,"在右侧查看"+a.Name+"的说明。"));
             var prev=Btn("上一页",()=>{wikiPage--;Render();});var next=Btn("下一页",()=>{wikiPage++;Render();});
             prev.IsEnabled=wikiPage>0;next.IsEnabled=wikiPage<max-1;
             rows.Put(Row(prev,next.Gap(9)).Gap(top:10));
         }
         search.TextChanged+=(_,_)=>{wikiQuery=search.Text;wikiPage=wikiId=0;Render();};
-        Body.Put(nav.Gap(bottom:9),Cols([1.15,1],Panel(V(Header("名称、属性、标签、编号",count),search.Gap(top:12,bottom:8),rows)).Gap(right:14),Panel(side)));
+        Body.Put(nav.Gap(bottom:9),Cols([1.15,1],Panel(V(Header("搜索百科",count),SearchBox(search,"百科搜索","输入名称、属性或编号，例如 冰锥术、#4620").Gap(top:12,bottom:8),rows)).Gap(right:14),Panel(side)));
         Render();
     }
     void OpenSource(string url)

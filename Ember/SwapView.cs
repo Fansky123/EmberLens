@@ -65,20 +65,21 @@ public partial class MainWindow
         var swaps=VisibleSwaps();
         if(swaps.Length==0)return;
         int active=swaps.Count(x=>!x.Recheck);
-        var body=V(Header("换装清单",Badge($"建议更换 {active} 件    ·    待复核 {swaps.Length-active} 件",active>0)),Divider());
+        var body=V(Header(OnlineReady?"装备对比记录":"换装清单",OnlineReady?Badge($"共 {swaps.Length} 件"):
+            Badge($"建议更换 {active} 件    ·    待复核 {swaps.Length-active} 件",active>0)),Divider());
         double[] widths=[1.05,1.18,1.9,1.55,1.55,1.15];
-        body.Put(Table(widths,["来源 / 格号","部位","装备","DPS 变化","防御变化","建议"],true));
+        body.Put(Table(widths,["来源 / 格号","部位","装备","伤害变化","防御变化",OnlineReady?"记录":"建议"],true));
         var list=V();
         foreach(var x in swaps)
         {
             var t=x.Trial;
             var row=Table(widths,[x.Place,x.Part,book.Name(t.Id),Trial.Delta(t.Offense,t.Attack),
-                Trial.Delta(t.Survival,t.Defense),x.Recheck?"待复核":"建议更换"],false,x.Recheck?Orange:Mint,false);
+                Trial.Delta(t.Survival,t.Defense),x.Recheck?"待复核":OnlineReady?"已记录":"建议更换"],false,x.Recheck?Orange:Mint,false);
             list.Put(LineButton(row,()=>ShowText($"{x.Place}    {x.Part}    {book.Name(t.Id)}   ·   {t.At.ToLocalTime():HH:mm:ss}\n{t.Summary}\n"+
-                (x.Recheck?"角色面板已有变化，请在背包中重新查看这件装备。":t.Guidance(report.Deaths)))));
+                (OnlineReady?"换装按带练顺序执行。":x.Recheck?"角色面板已有变化，请在背包中重新查看这件装备。":t.Guidance(report.Deaths)))).Describe("查看"+x.Place+" "+book.Name(t.Id)+"的对比","查看这件装备的伤害、防御变化和对比时间。"));
         }
         body.Put(new ScrollViewer{Content=list,MaxHeight=240,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},
-            WrapText("格号沿用游戏日志，从 0 开始。预览表示还不能确定背包位置。面板变化后请重新查看待复核的装备，确认抗性和关键词缀。").Gap(top:9));
+            WrapText("点一行查看详情。格号沿用游戏日志，从 0 开始。预览表示还不能确定背包位置。"+(OnlineReady?"只换教练点名的那件，其他装备留在背包。":"面板变化后请重新查看待复核的装备，确认抗性和关键词缀。")).Gap(top:9));
         Body.Put(Panel(body,16).Gap(bottom:14));
     }
 }

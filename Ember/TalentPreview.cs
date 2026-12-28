@@ -8,7 +8,7 @@ namespace Ember;
 
 public partial class MainWindow
 {
-    Border TalentPreview(NodeOption choice,Character role)
+    Border TalentPreview(NodeOption choice,Character role,bool guided=false)
     {
         var node=choice.Node;
         string action=data.Offline?"上次游戏记录。重新进入游戏后再核对点数。":
@@ -18,10 +18,12 @@ public partial class MainWindow
             choice.Spent==0?"对照下方位置，在游戏内给这个节点加 1 点。":"在已点亮的这个节点上再加 1 点。";
         bool ready=!data.Offline&&data.Logging!=false&&role.Points.Talent;
         var heading=Cols([1,0],T(node.Effect,17,White,true),
-            Badge(ready?"下一点":"加点预览",ready).Gap(8));
+            Badge(guided?"橙点位置":ready?"下一点":"加点预览",ready).Gap(8));
         var target=Cols([1,0],T(node.Name+"    "+node.Location,14,Orange,true),
             T($"{choice.Spent} → {choice.Spent+1} / {node.Max}",16,Mint,true).Gap(6));
-        var card=V(heading,target.Gap(top:8),WrapText(action,ready?White:Muted).Gap(top:4),Divider());
+        var card=V(heading,target.Gap(top:8));
+        if(guided)card.Put(TalentMap(node,role).Gap(top:9,bottom:9));
+        else card.Put(WrapText(action,ready?White:Muted).Gap(top:4),Divider());
         var gate=node.Gate==0?"无点数门槛":$"需要 {node.Gate} 点，已满足";
         card.Put(T($"本板已投 {choice.Invested} 点    ·    {gate}",14,White));
         if(node.Parent==0)card.Put(T("无指定前置节点",14,Muted).Gap(top:7));
@@ -32,8 +34,8 @@ public partial class MainWindow
             card.Put(Cols([1,0],T($"前置    {pre.Location}    {pre.Effect}",14,White),
                 T($"已满 {spent}/{pre.Max}",13,Mint,true).Gap(6)).Gap(top:7));
         }
-        card.Put(TalentMap(node,role).Gap(top:13));
-        return Panel(card);
+        if(!guided)card.Put(TalentMap(node,role).Gap(top:13));
+        return guided?Panel(card,16):Panel(card);
     }
 
     // Layout uses the same row and column as the in-game node reference.

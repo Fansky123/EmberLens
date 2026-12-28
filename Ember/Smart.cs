@@ -13,7 +13,7 @@ public partial class MainWindow
     Action? refreshGuide;
     readonly TriggerGate gate=new();
     bool autoInFlight,pendingDecision;
-    string lastDecision="",autoKey="",lastUsage="",autoConsent="";
+    string lastDecision="",autoKey="",lastUsage="",coachUsage="",autoConsent="";
     DateTime decisionAfter;
     string InputKey()=>DecisionKey()+"|"+data.Role.Revision+"|"+string.Join('|',before,after,prefs.Build,prefs.Budget?.ToString(),prefs.UseHistory.ToString(),prefs.ShareHistory.ToString(),prefs.ForgetBefore.Ticks.ToString(),range.ToString(),focusId.ToString(),questionArticle.ToString(),days.ToString(),string.Join(',',materials.OrderBy(x=>x.Key)));
     string ServiceVersion()=>useWallet?$"{member.Endpoint}|{member.Current?.User.ID}|{member.Current?.Quote}|{ActiveModel}":prefs.Endpoint+"|"+prefs.Model;
@@ -34,43 +34,44 @@ public partial class MainWindow
         try
         {
             var uri=Coach.Destination(prefs.Endpoint);
-            if(string.IsNullOrWhiteSpace(prefs.Model))return "请在模型设置中填写模型名称。";
-            return uri.IsLoopback||sessionKey!=""?"":"请在个人中心启用平台模型，或在模型设置中填写本次使用的 API Key。";
+            if(string.IsNullOrWhiteSpace(prefs.Model))return "请在「设置 → 自备 API」填写模型名称。";
+            return uri.IsLoopback||sessionKey!=""?"":"可登录后使用平台模型，或在「设置 → 自备 API」填写本次使用的密钥。";
         }
         catch(ArgumentException e){return e.Message;}
     }
-    bool OnlineReady=>prefs.LiveCoach&&!prefs.ManualAIOnly&&autoConsent!=""&&autoConsent==ServiceVersion()&&(!useWallet||member.Available);
+    bool OnlineReady=>!sample&&prefs.LiveCoach&&!prefs.ManualAIOnly&&autoConsent!=""&&autoConsent==ServiceVersion()&&(!useWallet||member.Available);
     void ResetDecision()
     {
-        autoKey=lastDecision=coachNotice="";onlineChoice=null;pendingDecision=false;
+        autoKey=lastDecision=coachNotice="";onlineChoices=[];pendingDecision=false;
         gate.Invalidate();
         if(autoInFlight)cancel?.Cancel();
     }
-    void StopAuto(){autoConsent="";reviewExit=false;ResetDecision();}
+    void StopAuto(){autoConsent=coachUsage="";reviewExit=false;ResetDecision();}
     void SetLiveCoach(bool enabled)
     {
         prefs.LiveCoach=enabled;
         StopAuto();Save();
-        if(enabled){manualPlan=false;EnableOnlineCoach();}
+        if(enabled)manualPlan=false;
         UpdateOverlay();
-        if(tab==4)Draw();
+        if(tab is 0 or 3 or 4 or 9 or 10)Draw();
     }
-    // Explicit service activation and the real-time switch are the user's
-    // controls. Opening a page or restoring an account must not start billing.
+    // Only an explicitly labelled paid action can start online coaching.
+    // Browsing, restoring a login or enabling local guidance never submits a request.
     void EnableOnlineCoach()
     {
-        if(!prefs.LiveCoach||prefs.ManualAIOnly||disposed||OnlineReady||ServiceIssue()!="")return;
-        ResetDecision();gate.Reset();autoConsent=ServiceVersion();manualPlan=false;
+        if(!prefs.LiveCoach||prefs.ManualAIOnly||sample||disposed||OnlineReady||ServiceIssue()!="")return;
+        ResetDecision();gate.Reset();autoConsent=ServiceVersion();manualPlan=false;coachTopic=CoachTopic.Now;
+        focusSkill=0;growthGoal=GrowthGoal.Balanced;growthKey=null;growthCache=null;
     }
-    CheckBox ManualOnlyOption(bool wallet)
+    CheckBox ManualOnlyOption()
     {
         var box=new CheckBox{Content="仅手动提问时使用在线模型",IsChecked=prefs.ManualAIOnly,
             VerticalContentAlignment=VerticalAlignment.Center,Foreground=ColorOf(White)};
         box.Click+=(_,_)=>{
             prefs.ManualAIOnly=box.IsChecked==true;
             if(prefs.ManualAIOnly)StopAuto();
-            else if(wallet==useWallet)EnableOnlineCoach();
             Save();UpdateOverlay();
+            if(tab==8)Draw();
         };
         return box;
     }
@@ -78,15 +79,14 @@ public partial class MainWindow
     {
         bool enabled=prefs.LiveCoach;
         var toggle=new System.Windows.Controls.Primitives.ToggleButton{Style=(Style)Resources["LiveSwitch"],IsChecked=enabled,
-            ToolTip="跟随日志分析成长、装备与刷图收益"};
-        System.Windows.Automation.AutomationProperties.SetName(toggle,"实时教练");
+            ToolTip=enabled?"关闭实时指导，也会暂停 AI 带练。加点和换装提醒继续显示。":"开启免费本地指导，不会调用在线模型。"};
+        toggle.Describe("实时指导",toggle.ToolTip.ToString()!,"LiveSwitch");
         toggle.Click+=(_,_)=>SetLiveCoach(toggle.IsChecked==true);
         string status=!enabled?"已关闭":OnlineReady?"AI 带练中":"本地 · 免费";
-        string note=!enabled?(prefs.ManualAIOnly||ServiceIssue()!=""?"自动建议已关闭。天赋点、技能和换装提醒仍独立显示。":"开启后立即分析角色，每次关键变化会发送摘要并按模型用量计费。"):
-            OnlineReady?"跟随角色变化，一次教你做一件事。":"可以先看免费建议，开启 AI 带练后由模型决定先做什么。";
-        var group=V(Cols([1,0],Row(Title("实时教练"),Badge(status,enabled).Gap(12)),toggle),
-            WrapText(note).Gap(top:5));
-        if(enabled)group.Put(Divider(),CoachControl());
+        var group=V(Cols([1,0],Row(Title("实时指导"),Badge(status,enabled).Gap(12)),toggle));
+        if(!enabled)group.Put(WrapText("打开右侧开关即可恢复免费指导。加点和换装提醒仍会显示。").Gap(top:6));
+        else if(sample)group.Put(WrapText("当前是示例角色。只演示本地指导，退出示例后可开启 AI 带练。").Gap(top:6));
+        else group.Put(CoachControl(false).Gap(top:9));
         return group;
     }
     void ProcessDecisions()=>_=ProcessCoach(DateTime.UtcNow);
@@ -106,10 +106,12 @@ public partial class MainWindow
         var key=route.Key;
         if(lastDecision!=key)
         {
-            lastDecision=key;autoKey=coachNotice="";onlineChoice=null;
+            if(lastDecision!="")coachTopic=CoachTopic.Now;
+            lastDecision=key;autoKey=coachNotice="";onlineChoices=[];
             if(autoInFlight){gate.Invalidate();cancel?.Cancel();}
             pendingDecision=true;decisionAfter=now.AddMilliseconds(650);
-            if(tab==9&&Guided)Draw();else UpdateOverlay();
+            if(tab is 0 or 9 or 10)Draw();
+            else {refreshGuide?.Invoke();UpdateOverlay();}
         }
         if(!pendingDecision||cancel!=null||now<decisionAfter)return Task.CompletedTask;
         pendingDecision=false;
@@ -128,21 +130,21 @@ public partial class MainWindow
                 signature==DecisionKey()&&prompt==question&&picture==image&&inputKey==InputKey());
         cancel=source;autoInFlight=automatic;
         if(tab==4)Draw();
-        string answer="";bool failed=false;
+        string answer="",cost="";bool failed=false;
         try
         {
             if(useWallet)
             {
                 using var doc=JsonDocument.Parse(context);
                 answer=await member.Ask(new{Snapshot=doc.RootElement,Question=prompt},source.Token);
-                if(member.LastBill is {} bill)lastUsage=$"输入 {bill.InputTokens}    缓存 {bill.CachedTokens}    输出 {bill.OutputTokens}    本次 {Yuan(bill.FeeNano)}";
+                if(member.LastBill is {} bill)cost=$"输入 {bill.InputTokens}    缓存 {bill.CachedTokens}    输出 {bill.OutputTokens}    本次 {Yuan(bill.FeeNano)}";
             }
             else
             {
                 string usage="服务未返回 Token 统计";
                 answer=await Coach.Ask(Coach.Destination(prefs.Endpoint),prefs.Model,sessionKey,context,prompt,Encode(picture),source.Token,
                     http:transport,usage:(input,cache,output)=>usage=$"自备模型    输入 {input}    缓存 {cache}    输出 {output}");
-                lastUsage=usage;
+                cost=usage;
             }
             if(source.IsCancellationRequested)answer="请求已取消，实际用量以服务端为准。";
         }
@@ -153,12 +155,20 @@ public partial class MainWindow
         }
         finally
         {
-            if(Valid())
+            if(!disposed&&failed&&useWallet&&member.Current==null&&!source.IsCancellationRequested)
+            {
+                StopAuto();
+                if(automatic)coachNotice=answer+" 在线带练已暂停。";
+                else reply=answer;
+                UpdateWindowTools();
+            }
+            else if(Valid())
             {
                 if(automatic)
                 {
-                    onlineChoice=failed?null:route!.Choose(answer);
-                    if(onlineChoice!=null)autoKey=signature;
+                    coachUsage=cost;
+                    onlineChoices=failed?[]:route!.Decide(answer);
+                    if(onlineChoices.Length>0)autoKey=signature;
                     else if(failed)
                     {
                         StopAuto();
@@ -166,12 +176,16 @@ public partial class MainWindow
                     }
                     else coachNotice="AI 没有明确选出可执行的一步，先看本地建议。下一次变化时再分析。";
                 }
-                else reply=answer;
+                else {lastUsage=cost;reply=answer;}
             }
             else if(!disposed&&current==data&&automatic&&!source.IsCancellationRequested&&autoConsent==service&&lastDecision==signature)ResetDecision();
             else if(!disposed&&current==data&&!automatic)reply="角色、装备或问题已变化，已丢弃旧回复。实际用量以服务端为准。";
             source.Dispose();cancel=null;autoInFlight=false;
-            if(!disposed){if(tab==4||tab==8&&member.SignedIn||automatic&&tab is 0 or 9)Draw();else UpdateOverlay();}
+            if(!disposed)
+            {
+                if(tab==4||tab==8&&member.SignedIn||automatic&&(tab is 0 or 9 or 10||!OnlineReady&&(tab==3&&equipmentView==0||tab==6)))Draw();
+                else {if(automatic)refreshGuide?.Invoke();UpdateOverlay();}
+            }
         }
     }
     internal Border OverlayView()
@@ -181,7 +195,7 @@ public partial class MainWindow
         // Overlay items are pending actions. Full comparisons and stale
         // candidates stay available on the equipment page.
         var swaps=VisibleSwaps().Where(x=>x.Trial.Upgrade&&!x.Recheck).ToArray();
-        var swapRows=SwapRows(swaps,ClickThrough);
+        var swapRows=SwapRows(OnlineReady?[]:swaps,ClickThrough);
         var points=c.Points;
         bool showPoints=prefs.ShowGrowth&&(points.Any||points.Contract)&&!data.Offline&&data.Logging!=false&&!loading&&file?.Pending!=true;
         var run=data.Current??data.Runs.LastOrDefault();
@@ -197,8 +211,8 @@ public partial class MainWindow
             return b;
         }
         var head=passive?Cols([1,0],title,T(UnlockHint,12,secondary,true)):
-            Cols([1,0,0,0,0],title,Tool("穿透",()=>SetClickThrough(true)),Tool(prefs.Folded?"展开":"收起",ToggleFolded),
-                 Tool("主界面",()=>Main(0)),Tool("×",ToggleOverlay));
+             Cols([1,0,0,0,0],title,Tool("锁定",()=>SetClickThrough(true)).Describe("锁定悬浮窗","点击将直接操作游戏，用右上角显示的快捷键解锁。"),
+                  Tool(prefs.Folded?"展开":"收起",ToggleFolded),Tool("首页",()=>Main(0)),Tool("×",ToggleOverlay).Describe("关闭悬浮窗","关闭悬浮窗，焰镜继续记录。"));
         var contents=V(head);
         if(overlayModeFailed)contents.Put(T("穿透切换未成功，请重新打开悬浮窗。",12,Orange).Gap(top:6));
         Border RuleLine()=>passive?new Border{Height=1,Margin=new Thickness(0,9,0,9),Background=ColorOf("#45FFFFFF")}:Divider();
@@ -207,16 +221,24 @@ public partial class MainWindow
             void Pending(string text,bool skill)
             {
                 var line=T(text,13,Mint,true);
-                contents.Put((passive?(FrameworkElement)line:LineButton(line,()=>{growthSkills=skill;manualPlan=!OnlineReady;Main(9);})).Gap(top:6));
+                contents.Put((passive?(FrameworkElement)line:LineButton(line,()=>{RestoreMain();OpenGrowth(skill);})).Gap(top:6));
             }
             if(points.Talent||points.Bonus)Pending(points.TalentLabel,false);
             if(points.Skills>0||points.Slot)Pending(points.SkillLabel+(points.Skills>0&&points.Slot?" · 有技能槽可调整":""),true);
             if(points.Contract)contents.Put(T("有契约点可分配",13,Mint,true).Gap(top:6));
         }
-        if(swaps.Length>0)contents.Put(swapRows.Gap(top:8));
+        if(swaps.Length>0&&!OnlineReady)contents.Put(swapRows.Gap(top:8));
         if(Guided||OnlineReady)
         {
             var route=RouteForCoach();var choice=CurrentStep(route);var move=choice.Move;
+            if(OnlineReady&&swaps.Length>0&&move.Gear==null&&!data.Offline)
+            {
+                var picked=CurrentPlan(route).FirstOrDefault(v=>v.Move.Gear!=null);
+                var note=AwaitingCoach(route)?"正在核对背包提升":picked?.Move.Gear is {} pending?
+                    "稍后换装  ·  "+pending.Place+"  "+ItemLabel(pending):"检测到面板提升，先保留现装";
+                var status=T(note,13,Mint,true);
+                contents.Put((passive?(FrameworkElement)status:LineButton(status,()=>{RestoreMain();ShowCoachTopic(CoachTopic.Gear);})).Gap(top:6));
+            }
             bool online=IsOnlineStep(choice);
             if(!loading&&!data.Offline&&file?.Pending!=true&&route.Active&&(prefs.ShowGrowth||move.Gear!=null||move.Key=="play")&&
                 (!prefs.Folded||move.Key!="play"))

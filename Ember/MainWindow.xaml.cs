@@ -11,7 +11,7 @@ public partial class MainWindow:Window
 {
     internal readonly Settings prefs;
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(900)};
-    readonly string[] sections=["总览","刷图统计","交易行情","装备鉴定","AI 教练","设置","我的角色","游戏百科","个人中心","加点助手","成长规划"];
+    readonly string[] sections=["首页","刷图收益","交易行情","装备对比","AI 教练","设置","我的角色","游戏百科","个人中心","加点助手","成长规划"];
     readonly Archive archive=new(Settings.Home);
     readonly Tape tape=new(Settings.Home);
     readonly bool capture;
@@ -45,20 +45,7 @@ public partial class MainWindow:Window
         report=new(data.Runs,book);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height-15);
         Width=Math.Min(Width,SystemParameters.WorkArea.Width-15);
-        pin=Btn("悬浮窗",ToggleOverlay,false,"\uE8A7");
-        Button Tool(string title,string glyph,Action action)
-        {
-            var btn=Btn("",action,false,glyph,true);
-            btn.ToolTip=title;System.Windows.Automation.AutomationProperties.SetName(btn,title);
-            return btn;
-        }
-        var account=Btn("个人中心",()=>Page(8),false,"\uE77B",true);
-        account.Padding=new(6,5,6,5);
-        minimizeButton=Tool("最小化","\uE921",()=>WindowState=WindowState.Minimized);
-        closeButton=Tool("退出焰镜","\uE8BB",Close);
-        Controls.Put(account.Gap(right:5),pin.Gap(right:5),Tool("设置","\uE713",()=>Page(5)).Gap(right:6),
-            minimizeButton,Tool("最大化 / 还原","\uE922",Maximize),closeButton);
-        Bottom.Put(Btn("退出示例",EndDemo,false,"",true),Btn("选择日志",SelectLog,false,"\uE8E5",true),Btn("导出 CSV",Export,false,"\uE896",true),UpdateShortcut());
+        BuildWindowTools();
         timer.Tick+=(_,_)=>Tick();
         Activated+=(_,_)=>{if(!capture&&tab==0)RefreshGame(true);};
         Closed+=(_,_)=>{disposed=true;updateWork?.Cancel();ClearTray();PersistRuns();StopAuto();stopFeed.Cancel();member.Dispose();PersistPrices();timer.Stop();cancel?.Cancel();overlay?.Close();};
@@ -81,16 +68,17 @@ public partial class MainWindow:Window
         if(e.ClickCount==2)Maximize();else if(e.LeftButton==MouseButtonState.Pressed)DragMove();
     }
     void Tell(string s)=>MessageBox.Show(this,s,"焰镜",MessageBoxButton.OK,MessageBoxImage.Information);
-    void Save()
+    bool Save()
     {
-        if(capture)return;
-        try{prefs.Save();}catch(IOException){Tell("无法保存本机设置，请检查用户目录的写入权限。");}
+        if(capture)return true;
+        try{prefs.Save();return true;}catch(IOException){Tell("无法保存本机设置，请检查用户目录的写入权限。");}
         catch(UnauthorizedAccessException){Tell("无法写入本机设置。");}
+        return false;
     }
     void RefreshStatus()
     {
-        Bottom.Children[0].Visibility=sample?Visibility.Visible:Visibility.Collapsed;
-        var source=sample?"示例演练，所有数字均为模拟值":file==null?"等待 UE_game.log　·　请在游戏内开启日志记录":
+        UpdateWindowTools();refreshConnection?.Invoke();
+        var source=sample?"正在查看示例，不计入你的游戏记录。":file==null?"等待游戏日志。进入角色后，在游戏设置里开启本地日志。":
             $"{Label}　·　{data.Stats.Count} 项属性　·　{data.Records:N0} 条记录　·　{(data.Clock==default?"未识别游戏时间":$"本机时间 {data.Clock.ToLocalTime():HH:mm:ss}")}"+
             (data.Incomplete>0?$"　·　{data.Incomplete} 条缺少上下文":"")+(file.Resets>0?"　·　已切换至新日志":"");
         Status.Text=warning!=""?warning:alertNote!=""?"行情提醒    "+alertNote:source;
@@ -100,9 +88,10 @@ public partial class MainWindow:Window
     void ClearContext()
     {
         HideInfo();
+        history.Clear();rememberPage=false;back.Visibility=Visibility.Collapsed;
         reportDay=null;alertExpires=default;
         cancel?.Cancel();reply="";image=null;question="";before="";after="";comparison="";selection=-1;
-        filter="";pricePage=0;priceScope=0;focusId=0;
+        filter="";pricePage=0;priceScope=0;focusId=0;marketTab=0;equipmentView=0;coachUsage="";
         statFilter="";pastStats=false;materials.Clear();range=0;statsView=0;wikiQuery="";wikiId=0;
         ResetDecision();ResetSteps();questionArticle=0;lastUsage="";alertNote="";
         focusSkill=0;growthGoal=GrowthGoal.Balanced;growthCache=null;growthKey=null;upgradeGate=new();newestSwap=null;swapPages=0;
@@ -127,6 +116,7 @@ public partial class MainWindow:Window
     {
         sample=false;ClearContext();data=new();
         Page(0);
+        if(capture)return;
         if(File.Exists(prefs.FilePath))LoadLog(prefs.FilePath);else Search(false);
     }
     internal void Tick()
@@ -136,7 +126,7 @@ public partial class MainWindow:Window
         if(alertExpires!=default&&DateTime.UtcNow>alertExpires){alertExpires=default;UpdateOverlay();}
         if(loading||sample)return;
         SyncPrices();
-        if(file==null){if(++scan%15==0&&tab==0)Search(false);return;}
+        if(file==null){if(++scan%15==0&&(tab==0||tab==5&&settingsPanel==0))Search(false);return;}
         try
         {
             var old=data.Revision;
@@ -158,8 +148,8 @@ public partial class MainWindow:Window
                     NotifyGear(upgrade);
                 if(replaced||hadBacklog!=file.Pending||data.Revision!=old||data.Current!=null&&time!=data.Clock)
                 {
-                    if(tab==0||tab==1||tab==10&&data.Revision!=old||replaced||login!=data.LoginGeneration||role!=data.Status&&(tab is 3 or 6 or 9)||tab==9&&report.Deaths!=data.Runs.Sum(x=>x.Deaths))Draw();
-                    else {RefreshReport();if(tab==2&&data.Revision!=old)refreshPrices?.Invoke();if(tab==6&&data.Revision!=old)refreshStats?.Invoke();if(tab==4)refreshGuide?.Invoke();}
+                    if(tab==0||tab==1||tab==10&&data.Revision!=old||replaced||login!=data.LoginGeneration||role!=data.Status&&(tab is 6 or 9||tab==3&&equipmentView==0)||tab==9&&report.Deaths!=data.Runs.Sum(x=>x.Deaths))Draw();
+                    else {RefreshReport();if((tab==2||tab==3&&equipmentView==2)&&data.Revision!=old)refreshPrices?.Invoke();if(tab==6&&data.Revision!=old)refreshStats?.Invoke();if(tab==4)refreshGuide?.Invoke();}
                 }
                 RefreshStatus();
             }
@@ -168,8 +158,11 @@ public partial class MainWindow:Window
         catch(Exception e)when(e is IOException or UnauthorizedAccessException or System.Text.RegularExpressions.RegexMatchTimeoutException)
         {warning="日志暂不可读，正在等待游戏恢复写入";RefreshStatus();}
     }
+    bool searching;
     async void Search(bool explicitAction)
     {
+        if(searching||loading)return;
+        searching=true;refreshConnection?.Invoke();
         int id=requestId;
         try{
             string? path=await Task.Run(()=>StreamLog.Find());
@@ -177,6 +170,7 @@ public partial class MainWindow:Window
             if(path!=null)LoadLog(path);
             else if(explicitAction)Tell("还没找到 UE_game.log。请在游戏设置中开启日志记录，再选择安装目录或日志文件。");
         }catch(IOException){if(explicitAction)Tell("部分游戏目录不可用，请手动选择日志。");}
+        finally{searching=false;refreshConnection?.Invoke();}
     }
     void SelectLog()
     {
@@ -218,9 +212,10 @@ public partial class MainWindow:Window
     }
     void Export()
     {
-        var exported=tab==1?new Report(SelectedRuns(),book):report;
+        var exported=new Report(ExportSelection(),book);
         if(exported.Maps.Length==0){Tell("还没有地图记录可以导出。");return;}
-        var save=new SaveFileDialog{Title="导出本次分析",Filter="CSV 文件|*.csv",FileName=$"焰镜-{(sample?"示例-":"")}{DateTime.Now:yyyyMMdd-HHmm}.csv"};
+        var date=tab==1&&statsView==4?(reportDay??DateTime.Today).ToString("yyyyMMdd"):DateTime.Now.ToString("yyyyMMdd-HHmm");
+        var save=new SaveFileDialog{Title=$"导出 {exported.Maps.Length} 张地图的刷图记录",Filter="CSV 文件|*.csv",FileName=$"焰镜-{(sample?"示例-":"")}{date}.csv"};
         if(save.ShowDialog(this)==true)
         try{File.WriteAllText(save.FileName,exported.Export(book),new System.Text.UTF8Encoding(true));}
         catch(Exception e)when(e is IOException or UnauthorizedAccessException){Tell("文件无法写入，请关闭已打开的同名表格，或换一个保存位置。");}
@@ -228,17 +223,9 @@ public partial class MainWindow:Window
     public void Page(int index)
     {
         HideInfo();
-        tab=index;Navigation.Children.Clear();
+        Visit(index);
         updateShortcut.Visibility=tab==5?Visibility.Collapsed:Visibility.Visible;
         updateView=null;
-        foreach(int i in new[]{0,6,9,4,3,1,2,7})
-        {
-            int t=i;var btn=Btn(sections[i],()=>{if(t==9&&prefs.LiveCoach)PlanMode(false);else Page(t);},false,"",true);
-            bool on=t==tab||t==9&&tab==10;
-            btn.Background=ColorOf(on?"#3D2C28":"#161B2A");btn.Foreground=ColorOf(on?Orange:Muted);
-            btn.Padding=new(8,9,8,9);btn.FontSize=13;
-            Navigation.Put(btn.Gap(right:2));
-        }
         Draw();Scroll.ScrollToTop();
     }
     void PersistRuns(){if(!sample&&!capture)archive.Save(data);}
@@ -249,9 +236,11 @@ public partial class MainWindow:Window
     }
     void Draw()
     {
-        RefreshReport();Body.Children.Clear();refreshStats=null;refreshPrices=null;refreshGuide=null;refreshOverlayOptions=null;
-        if(tab!=0)Body.Put(Cols([1,0],Row(T(sections[tab],23,White,true),Badge(Label,file!=null).Gap(13)),
-            sample?Btn("退出示例",EndDemo):Btn(tab==2?"同步行情":"刷新",tab==2?()=>SyncPrices(true):Draw,false,"\uE72C",true)).Gap(bottom:17));
+        bool typing=tab==4&&chatDraft?.IsKeyboardFocusWithin==true;
+        int cursor=chatDraft?.SelectionStart??0,length=chatDraft?.SelectionLength??0;
+        chatDraft=null;
+        RefreshReport();Body.Children.Clear();refreshStats=null;refreshPrices=null;refreshGuide=null;refreshOverlayOptions=null;refreshConnection=null;priceSync=null;
+        SectionHeading();
         switch(tab)
         {
             case 0:Dashboard();break;
@@ -265,6 +254,11 @@ public partial class MainWindow:Window
             case 8:Account();break;
             case 9:GrowthPage();break;
             case 10:RoadmapPage();break;
+        }
+        if(typing&&chatDraft!=null)
+        {
+            chatDraft.Focus();
+            chatDraft.Select(Math.Min(cursor,chatDraft.Text.Length),length);
         }
     }
 }

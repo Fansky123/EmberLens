@@ -34,8 +34,8 @@ public partial class MainWindow
         gearBalloon=true;
         try
         {
-            notification.ShowBalloonTip(6500,"焰镜 · 建议更换  "+book.Name(t.Id),
-                t.Summary+"\n换前请核对关键抗性、技能等级和触发词缀。",Forms.ToolTipIcon.Info);
+            notification.ShowBalloonTip(6500,(OnlineReady?"焰镜 · 面板提升  ":"焰镜 · 建议更换  ")+book.Name(t.Id),
+                t.Summary+(OnlineReady?"\n先留在背包，按教练排好的顺序换装。":"\n换前请核对关键抗性、技能等级和触发词缀。"),Forms.ToolTipIcon.Info);
         }
         catch(Exception ex)when(ex is InvalidOperationException or System.ComponentModel.Win32Exception){}
     }

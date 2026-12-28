@@ -1,21 +1,26 @@
 using System.Text.RegularExpressions;
 namespace Ember;
 
+internal enum CoachTopic { Now, Talent, Skill, Gear, Play }
+
 // A decision consists of one action from a bounded, locally checked set. No
 // reply can create a slot, change a node's gate or carry an old build forward.
 internal sealed record CoachMove(string Key,string Stage,string Title,string Instruction,string Why,string Check,
-    int Skill=0,NodeOption? Talent=null,Swap? Gear=null,bool Historical=false)
+    int Skill=0,NodeOption? Talent=null,Swap? Gear=null,bool Historical=false,int Support=0)
 {
+    internal CoachTopic Topic=>Gear!=null?CoachTopic.Gear:Key=="play"?CoachTopic.Play:
+        Talent!=null?CoachTopic.Talent:CoachTopic.Skill;
     internal string Short=>Talent is {} n
         ?$"{n.Node.Name} · {n.Node.Location}「{n.Node.Effect}」加 1 点"+(Historical?"（上次进度）":"")
-        :Gear is {} s?$"{s.Place} · {Title}，{s.Change}":Skill!=0?Title+(Historical?"（上次记录，核对箭头）":"（有箭头时升一级）"):Title;
+        :Gear is {} s?$"{s.Place} · {Title}，{s.Change}":Title+(Historical?"（上次记录）":"");
     internal string ToModel(int main)=>Historical?(Skill!=0?
         Skill==main?"核对主输出并优先升级，名称由本机核对。":"核对并升级带箭头的其他技能，名称由本机核对。":
         "在已开的天赋板核对可点的匹配节点，位置由本机核对。"):
-        Title+"。"+Instruction+(Gear is {} s?" 预览变化 "+s.Change:"");
+        Talent is {} n?$"{n.Node.Name} · {n.Node.Location} · {n.Node.Effect} {n.Spent}→{n.Spent+1}/{n.Node.Max}，前置已满足":
+        Gear is {} s?$"{s.Place} {s.Part} {Title}，{s.Change}":Title;
 }
 
-internal sealed record CoachChoice(CoachMove Move,string Reason);
+internal sealed record CoachChoice(CoachMove Move,string Reason,bool FromModel=false);
 internal sealed class CoachRoute
 {
     internal readonly List<CoachMove> Steps=[];
@@ -42,15 +47,18 @@ internal sealed class CoachRoute
         void Talent(NodeOption n,bool previous)
         {
             var t=n.Node;
-            string step=previous?"按上次路线，确认节点仍可点后加 1 点。":$"加 1 点，从 {n.Spent} 到 {n.Spent+1}，上限 {t.Max}。";
+            string step=previous?$"上次是 {n.Spent}/{t.Max}。这个节点仍亮着就点 1 次，没亮就留着这点。":
+                $"点 1 次，{n.Spent}/{t.Max} → {n.Spent+1}/{t.Max}。";
             string benefit=n.Reason switch{
                 "匹配主技能与当前目标"=>$"这个节点强化「{t.Effect}」，适合当前的{main}。",
                 "先提高生存容错" when report.Deaths>0=>$"本次记录里有 {report.Deaths} 次死亡。先补「{t.Effect}」，让你被击中时更容易活下来。",
+                "确认可暴击后再投入"=>$"这点提高「{t.Effect}」，加强暴击带来的伤害。",
+                "核对生存或资源缺口"=>$"这点增加「{t.Effect}」，先稳住生存和技能消耗。",
                 _=>n.Reason+"。"
             };
-            Add(new("t"+t.Id+"-"+n.Spent,"投天赋",t.Effect+" +1",
-                $"天赋 → {t.Name} → {t.Location}。"+step,benefit,
-                "点完看节点数字是否增加。读到新进度后会自动给出下一步。",Talent:n,Historical:previous));
+            Add(new("t"+t.Id+"-"+n.Spent,"投天赋","点「"+t.Effect+"」1 次",
+                $"打开天赋 → {t.Name} → {t.Location}。"+step,benefit,
+                previous?"只点标出的位置，不重置已投的点数。":$"点到 {n.Spent+1}/{t.Max} 就停。其他节点先不点。",Talent:n,Historical:previous));
         }
         void Skill(GrowthStep s)
         {
@@ -61,10 +69,13 @@ internal sealed class CoachRoute
             string where=group==null?"技能":group.Id==s.Id?group.Slot<100?$"技能 → 第 {group.Slot} 栏":"技能 → 被动技能":$"技能 → {book.Name(group.Id)} → 辅助";
             int level=c.SkillLevels.GetValueOrDefault(s.Id);
             string next=level is >0 and <200?$"升到 Lv.{level+1}":"升 1 级";
-            string reason=isMain?"主输出是你清怪时最常用的技能，先升它能直接加强这套打法。":s.Action;
-            Add(new("s"+s.Id,"升技能","优先升级"+s.Name,
-                $"{where} → {s.Name}。有升级箭头时，点一下把它{next}。",reason,
-                "升级后检查技能等级。没有箭头就点「这步做不了」，教练会换一步。",s.Id,Historical:!current));
+            string reason=!current?"按同一角色上次用过的技能安排。本次读到技能栏后自动更新。":
+                isMain?"这是这套打法的主输出。先把它升一级，直接提高主技能强度。":
+                group!=null&&group.Links.Contains(s.Id)?$"这个辅助已经连在「{book.Name(group.Id)}」上，升级它无需改动技能栏。":
+                group!=null?$"「{s.Name}」已经装在技能栏里，直接升级即可。":"这次有该技能的升级记录，保留现有连法。";
+            Add(new("s"+s.Id,"升技能",s.Name+" "+next,
+                $"打开{where} → {s.Name}。点技能旁的升级箭头 1 次。",reason,
+                "没有升级箭头就点「这步做不了」，教练会直接换一步。",s.Id,Historical:!current));
         }
         void Equipment()
         {
@@ -72,11 +83,10 @@ internal sealed class CoachRoute
             {
                 var s=e.Choice;var t=s.Trial;
                 string name=book.Name(t.Id);
-                string location=s.Cell>0?$"第 {s.Cell} 格":"格号为 0";
-                Add(new($"e{s.Cell}-{t.Signature}","换装备","试穿"+name,
-                    $"按 B 打开背包 → 找到{location}的{name}（{s.Part}）。确认关键抗性和技能等级不掉后穿上。",
+                Add(new($"e{s.Cell}-{t.Signature}","换装备","换上"+name,
+                    $"按 B 打开背包 → {name}（{s.Part}，背包 #{s.Cell}）。换下当前{s.Part}，旧件先留着。",
                     $"这件在背包里，不用花初火。游戏预览显示 {s.Change}。",
-                    "穿上后看伤害和防御面板，保留原装备方便换回。",Gear:s));
+                    "如果主技能等级或关键抗性下降，就换回旧件。",Gear:s));
             }
         }
         if(Active)
@@ -90,7 +100,7 @@ internal sealed class CoachRoute
                 if(g.Nodes.Count==0&&c.Talents.Count==0&&c.BoardNodes.Count==0&&
                     c.EarlierNode is {} last&&g.Main?.Id==c.EarlierNodeSkill)Talent(last,true);
             }
-            Equipment();
+            if(!g.NeedsDefense)Equipment();
             if(p.Skills>0)
             {
                 foreach(var s in g.Upgrades.Skip(1).Take(9))Skill(s);
@@ -105,75 +115,85 @@ internal sealed class CoachRoute
                         Skill(new(id,book.Name(id),"本次技能栏","这个技能已经装在技能栏里。升级前先确认消耗能否承受。"));
                     }
                 }
-                if(!Steps.Any(x=>x.Stage=="升技能"))
-                    Add(new("marked","升技能","升级带箭头的输出技能","打开技能页，点主输出旁的升级箭头。主输出已升过时，点同一栏第一个带箭头的辅助。",
-                        $"游戏提示有 {p.Skills} 个技能可升级，日志没列出它们的名字。","升级后检查等级有没有增加。"));
             }
-            if(p.Talent&&!Steps.Any(x=>x.Stage=="投天赋"))
+            // A point count alone does not identify an eligible skill or
+            // talent. Do not send the player hunting for an arbitrary match.
+            if(p.Slot&&!g.Reference&&!g.MissingLogin&&g.Main is {Slot:>0,Links.Length:<5})
             {
-                string target=g.NeedsDefense?"最大生命":g.Tags.Contains("召唤")?"召唤物伤害":
-                    g.Tags.Contains("法术")||g.Main==null&&c.Trait==5001?"法术伤害":
-                    g.Tags.Contains("攻击")?"攻击伤害":g.Tags.Contains("投射物")?"投射物伤害":"伤害";
-                Add(new("direction","投天赋","优先点「"+target+"」",
-                    "打开天赋页，在已经选好的板上找亮起的「"+target+"」小节点，加 1 点。",
-                    g.NeedsDefense?"先提高容错，避免反复死亡。":"当前没有完整的节点进度，先沿用已开的板，不用洗点。",
-                    "只点已经开放的节点。找不到就点「这步做不了」。",Historical:g.PriorOnly));
-            }
-            if(p.Bonus)
-                Add(new("bonus","选天赋","查看闪光的额外天赋","打开天赋页，点亮起的额外天赋入口，优先找能强化"+main+"的效果。",
-                    "这次是额外天赋机会，普通小节点不会消耗它。","选完后核对游戏的额外天赋提示是否消失。",Historical:g.PriorOnly));
-            if(p.Slot&&p.Skills==0)
-            {
-                var helper=g.Reference||g.MissingLogin?null:g.Supports.FirstOrDefault();
-                Add(new("socket","调技能槽",helper==null?"检查主输出的空槽":"给"+main+"试接"+helper.Name,
-                    helper==null?"打开技能页，点击主输出旁亮起的「＋」，查看能装入的辅助。":
-                    $"打开技能 → {main} → 辅助空槽。列表里有{helper.Name}且能量够时，装入这个辅助。",
-                    helper?.Action??"游戏提示技能槽可以调整，日志没有写明哪一格已解锁。","装好后试放一次，确认消耗和施放正常。"));
+                foreach(var helper in g.Supports.Where(h=>c.SkillLevels.ContainsKey(h.Id)&&!c.Skills.ContainsValue(h.Id)).Take(3))
+                    Add(new("link"+helper.Id,"接辅助","给"+main+"接上"+helper.Name,
+                        $"打开技能 → {main} → 点空槽的「＋」→ {helper.Name}。原来的辅助全部保留。",
+                        "这颗辅助与主技能的标签匹配，不用拆下现有辅助。",
+                        "游戏没有亮起空槽或能量不够时，保留原有连法，点「这步做不了」。",Support:helper.Id));
             }
         }
         if(Steps.Count==0)
         {
             var a=LiveAdvice.For(d,report,g,[],false,budget);
-            string action=d.Offline?"进入角色后开启游戏日志，教练就会继续。":d.ReadingLogin?"正在读取技能和天赋。":
-                !Active?"进入角色后，在游戏设置里打开本地日志。":
-                skipped.Count!=0?"先跟着地图里的主线任务走，拿到新点数或装备后继续。":
-                d.LastMapGuide!=""?"跟随任务指引，"+d.LastMapGuide.TrimEnd('。')+"。":
-                a.Stage=="刷图收益"||a.Stage=="先保命"?a.Action:"继续推进当前主线，优先完成地图上标记的任务。";
-            Steps.Add(new("play",!Active?"连接游戏":a.Stage is "刷图收益" or "先保命"?a.Stage:"推主线",
-                !Active?d.ReadingLogin?"正在同步角色":"开启游戏日志":a.Stage=="先保命"?"先补生存":a.Stage=="刷图收益"?"调整刷图路线":"继续当前主线",
-                action,!Active?"选好角色再开日志就行，不用再次登录。":"暂时没有更明确的加点或换装操作。","获得技能升级、天赋点或有提升的装备后会自动更新。"));
+            var (stage,title,action)=a.Stage switch{
+                _ when d.ReadingLogin=>("连接游戏","正在同步角色","正在读取技能和天赋。"),
+                _ when !Active&&d.Offline=>("上次角色","下次进游戏后继续","选好角色后打开本地日志，正常游玩即可。"),
+                _ when !Active&&d.Logging==true=>("连接游戏","打开背包中的角色信息","按 B 打开背包，点「信息」，依次查看伤害、生存和其他。"),
+                _ when !Active=>("连接游戏","开启游戏日志","进入角色后，在游戏设置里打开本地日志。"),
+                _ when !Review&&d.LastMapGuide!=""=>("推主线","跟随任务标记",d.LastMapGuide.TrimEnd('。')+"。"),
+                "先保命" when d.Stats.Count==0=>("先保命","打开生存面板","按 B 打开背包 → 信息 → 生存。让焰镜读到面板，当前装备先留着。"),
+                "刷图收益"=>("刷图收益","调整刷图路线",a.Action),
+                _=>("推主线","继续当前主线","打开任务追踪，先完成主线标记的任务。拿到新点数或装备后继续。")
+            };
+            Steps.Add(new("play",stage,title,
+                action,!Active?d.Offline?"上次游戏已经结束。读到本次进度后会重新安排步骤。":"游戏会陆续写出角色记录，不需要退出重登。":
+                    p.Any?"先留着点数。现有记录还不能定位到可执行的加点或换装。":"暂时没有能确认的加点或换装提升。",
+                "读到新的技能、节点或有提升的装备后会自动更新。"));
         }
         // Ignore animation frames, time passing and unequippable hover previews.
         Key=string.Join("|",Review,Active,d.LoginGeneration,c.Level,c.Trait,d.Season,g.Main?.Id,g.Spent,p.Summary,p.Slot,report.Deaths,
             string.Join(',',c.Skills.OrderBy(x=>x.Key)),string.Join(',',c.SkillLevels.OrderBy(x=>x.Key)),
-            string.Join(',',c.Talents.OrderBy(x=>x.Key)),string.Join(',',d.Gear.OrderBy(x=>x.Key).Select(x=>x.Key+"-"+x.Value.Base)),
+            string.Join(',',c.Talents.OrderBy(x=>x.Key)),string.Join(',',d.Gear.OrderBy(x=>x.Key).Select(x=>$"{x.Key}-{x.Value.Base}-{x.Value.Unique}")),
             string.Join(',',Steps.Select(x=>x.Key)),First.Key=="play"?d.Current?.Map:"");
     }
 
-    // Keep the platform's existing summary schema and data scope. The menu
-    // goes in the question. No previous character names, links or IDs leave the PC.
+    // The local plan is explicitly labelled. A partial AI reply must never be
+    // padded with local choices or reordered when the player switches tabs.
+    internal CoachChoice[] Order()=>Steps.DistinctBy(m=>m.Topic).Select(m=>new CoachChoice(m,m.Why)).ToArray();
+
     internal string Prompt()
     {
-        var options=Steps.Select((s,i)=>$"A{i+1} {s.Stage} · {s.ToModel(primary)}");
-        return (Review?"我刚离线，根据上次角色给下一次上线的第一步。退出前的提醒是"+Points.Summary+"。":"")+
-            "我刚开始玩，请当我的逐步教练。结合当前技能、实际连接、天赋门槛、死亡、背包提升和预算，选现在收益最大、最容易执行的一步。"+
-            "优先直接提升主输出，连续死亡先保命。顺序不代表优先级。只从下列动作中选一个，不列路线，不要求重新登录。技能是否能升以游戏箭头为准。"+
-            "首行必须是 动作代号|这一步的收益、代价和验证方法。竖线后用新手能懂的中文解释为什么适合我，限65字，不重复操作，不给第二个动作，不编造数值。只需这一行纯文本。\n"+
-            string.Join("\n",options);
+        string Section(CoachMove s)=>s.Topic switch{
+            CoachTopic.Skill=>"技能",CoachTopic.Gear=>"换装",CoachTopic.Talent=>"天赋",_=>"推进"};
+        var required=Steps.Select(Section).Distinct().ToArray();
+        var options=Steps.Select((s,i)=>$"A{i+1} {Section(s)} · {s.ToModel(primary)}");
+        return (Review?"用上次退出前的记录安排下次上线。退出前提示为"+Points.Summary+"。":"")+
+            "我是新手，请你直接替我决定加点和换装顺序。根据主输出和辅助、已投入天赋、死亡和背包提升，"+
+            "从下面每类各定一个动作，按执行顺序排列，第一行就是现在执行的一步。连续死亡先保命，其余优先主输出。"+
+            "天赋只投一点。技能只做一次升级或连接，未选中的现有辅助都保留，不拆不换。只有已列出的装备可以换。"+
+            "次数提示不能证明哪一个技能有升级箭头。只选对当前角色最有价值的一项，实际操作由客户端显示。"+
+            "不要给备选、不要求玩家做比较或决定、不编造属性或收益、不要求重新登录。"+
+            $"本次有{string.Join("、",required)}，请回{required.Length}行纯文本。每类恰好一行，不能漏项。"+
+            "每行严格写 动作代号|具体好处和代价。代号用下方的A加数字，竖线后用一句新手能懂的话说明为什么适合这个角色，限45字。"+
+            "不要标题、序号、额外操作或其他内容。\n"+string.Join("\n",options);
     }
-    static readonly Regex Answer=new(@"^[\s*]*(?:行动建议|首选|选择|建议|动作)?[：:\s]*[【\[\*]*[Aa]([1-9][0-9]?)[】\]\*]*(?:\s*[|｜:：]\s*(.+?))?\s*$",RegexOptions.NonBacktracking);
+
+    static readonly Regex Answer=new(@"^[\s*•\-]*(?:\d+[.、)）]\s*)?(?:行动建议|首选|选择|建议|动作|技能|天赋|换装|推进)?[：:\s]*[【\[\*]*[Aa]([1-9][0-9]?)[】\]\*]*(?:\s*[|｜:：]\s*(.+?))?\s*$",RegexOptions.NonBacktracking);
     static readonly Regex Codes=new(@"[Aa][1-9][0-9]?",RegexOptions.NonBacktracking);
-    internal CoachChoice? Choose(string answer)
+    static readonly string[] Vague=["备选","二选一","自行选择","自行判断","视情况","看情况","看需求","按需","取舍","可选","可考虑","可以考虑","可尝试","可试","核对后","确认后再","视个人","取决于","你决定","你来选","自己选","你选择","任选","看你","建议考虑","自行比较","再比较","如果你","按你的","按个人","因人而异","根据喜好","根据偏好","按喜好","或者","也可以","再决定","酌情","重登","重新登录","重新选角","退出登录","返回角色选择","重置天赋","洗点","拆下","分解","出售","充值","http"];
+    internal CoachChoice[] Decide(string answer)
     {
-        if(answer.Length>1024||Codes.Matches(answer).Count!=1||answer.Contains("备选")||answer.Contains("重登")||
-            answer.Contains("http",StringComparison.OrdinalIgnoreCase)||answer.Contains("重新登录")||
-            answer.Contains("重新选角")||answer.Contains("退出登录")||answer.Contains("返回角色选择"))return null;
-        var lines=answer.Split('\n',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
-        if(lines.Length==0||Answer.Match(lines[0]) is not {Success:true} m||
-            !int.TryParse(m.Groups[1].Value,out int number)||number>Steps.Count)return null;
-        string why=m.Groups[2].Value.Trim(' ','*');
-        if(why=="")why=lines.Skip(1).FirstOrDefault(line=>line.StartsWith("收益：")||line.StartsWith("原因："))?[3..]??Steps[number-1].Why;
-        if(why.Length is <2 or >120||why.Contains('|')||why.Contains("｜"))return null;
-        return new(Steps[number-1],why);
+        if(string.IsNullOrWhiteSpace(answer)||answer.Length>1400)return [];
+        var picks=new List<CoachChoice>();var seen=new HashSet<CoachTopic>();
+        foreach(string line in answer.Split('\n',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries))
+        {
+            int codes=Codes.Matches(line).Count;
+            if(codes==0)continue;
+            if(codes!=1||Answer.Match(line) is not {Success:true} m||
+                !int.TryParse(m.Groups[1].Value,out int number)||number>Steps.Count)return [];
+            var move=Steps[number-1];
+            // Two candidates in a single category are not a decision.
+            if(!seen.Add(move.Topic))return [];
+            string why=m.Groups[2].Value.Trim(' ','*');
+            if(why.Length is <2 or >110||why.Contains('|')||why.Contains("｜")||
+                Vague.Any(s=>why.Contains(s,StringComparison.OrdinalIgnoreCase)))why=move.Why;
+            picks.Add(new(move,why,true));
+        }
+        return picks.ToArray();
     }
 }

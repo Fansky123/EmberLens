@@ -36,16 +36,16 @@ public partial class MainWindow
             var through=Command("启用鼠标穿透",()=>SetClickThrough(!ClickThrough));
             var fold=Command("收起悬浮窗",ToggleFolded);
             commands.Items.Add(new Forms.ToolStripSeparator());
-            Command("装备鉴定",()=>OpenAt(3));
+            Command("装备对比",()=>OpenAt(3));
             Command("加点助手",()=>OpenAt(9));
             Command("成长规划",()=>OpenAt(10));
-            Command("搬砖日报",()=>{RestoreMain();ShowDay();});
-            Command("刷图统计",()=>OpenAt(1));
+            Command("每日收益",()=>{RestoreMain();ShowDay();});
+            Command("刷图收益",()=>OpenAt(1));
             Command("交易行情",()=>OpenAt(2));
             Command("个人中心",()=>OpenAt(8));
             Command("设置",()=>OpenAt(5));
             Command("检查更新",OpenUpdates);
-            var stop=Command("关闭实时教练",()=>SetLiveCoach(!prefs.LiveCoach));
+            var stop=Command("关闭实时指导",()=>SetLiveCoach(!prefs.LiveCoach));
             commands.Items.Add(new Forms.ToolStripSeparator());
             Command("退出焰镜",Quit);
             commands.Opening+=(_,_)=>{
@@ -53,11 +53,11 @@ public partial class MainWindow
                 play.Text=launcher.State switch{GameState.Running=>"切回火炬之光：无限",GameState.Starting=>"游戏启动中…",_=>"启动火炬之光：无限"};
                 play.Enabled=launcher.State!=GameState.Starting;
                 floatItem.Text=overlay==null?"打开悬浮窗":"关闭悬浮窗";
-                through.Text=ClickThrough?"解除鼠标穿透":"启用鼠标穿透";
+                through.Text=ClickThrough?"解锁悬浮窗以拖动":"锁定悬浮窗，点击穿透";
                 if(through is Forms.ToolStripMenuItem item)item.ShortcutKeyDisplayString=OverlayShortcut?.Replace(" ","")??"";
                 through.Visible=fold.Visible=overlay!=null;
                 fold.Text=prefs.Folded?"展开悬浮窗":"收起悬浮窗";
-                stop.Text=prefs.LiveCoach?"关闭实时教练":prefs.ManualAIOnly||ServiceIssue()!=""?"开启实时教练":"开启实时教练（含在线计费）";
+                stop.Text=prefs.LiveCoach?OnlineReady?"关闭实时指导并暂停 AI 带练":"关闭实时指导":"开启免费本地指导";
             };
             notification=new Forms.NotifyIcon{Icon=notificationIcon,ContextMenuStrip=commands,Text="焰镜 · 点击打开，右键显示菜单",Visible=true};
             notification.MouseClick+=(_,e)=>{if(e.Button==Forms.MouseButtons.Left)Dispatcher.InvokeAsync(RestoreMain);};
@@ -96,7 +96,11 @@ public partial class MainWindow
     internal void OpenAt(int index)
     {
         if(disposed||quitting)return;
-        RestoreMain();Page(index);
+        RestoreMain();
+        if(index==9&&prefs.LiveCoach)ShowCoachTopic(CoachTopic.Now);
+        else if(index==3)OpenEquipment(0);
+        else if(index==5)OpenSettings(0);
+        else Page(index);
     }
     internal void Quit(){if(disposed||quitting)return;quitting=true;Close();}
     void ClearTray()

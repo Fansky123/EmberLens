@@ -169,11 +169,11 @@ static class UpdateChecks
             fixture.Hold=true;
             view.StartDownload(folder.FullName);
             view.Page(0);Click("UpdatesShortcut");
-            check(Find("CancelUpdate")!=null&&fixture.Requests==5,"switching pages keeps one in-flight download");
+            check(Find("CancelUpdate")?.Content?.ToString()=="取消下载"&&fixture.Requests==5,"switching pages keeps one in-flight download");
             Click("CancelUpdate");await view.UpdateTask;
             fixture.Hold=false;
             view.StartDownload(folder.FullName);await view.UpdateTask;
-            check(Find("ApplyUpdate")?.Content?.ToString()=="退出并启动新版"&&Find("RevealUpdate")!=null&&Find("DownloadUpdate")==null,
+            check(Find("ApplyUpdate")?.Content?.ToString()=="退出焰镜并启动新版"&&Find("RevealUpdate")?.Content?.ToString()=="打开下载目录"&&Find("DownloadUpdate")==null,
                 "ready update waits for explicit restart");
         }
         finally{folder.Delete(true);}

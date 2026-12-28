@@ -46,11 +46,11 @@ sealed class Membership:IDisposable {
  const string AnalyzeRoute="ember/analyze",CoachRoute="ember/coach";
  public string Endpoint {get;}
  public Membership(Settings config,bool persist):this(config,persist,Platform){}
- internal Membership(Settings config,bool persist,string endpoint){
+ internal Membership(Settings config,bool persist,string endpoint,HttpMessageHandler? handler=null){
   if(!Allowed(endpoint))throw new ArgumentException("平台地址需使用 HTTPS 或本机回环地址。");
   Endpoint=endpoint.TrimEnd('/');
   settings=config;this.persist=persist;
-  http=new HttpClient(new HttpClientHandler{UseCookies=false,AllowAutoRedirect=false,UseProxy=false}){Timeout=TimeSpan.FromSeconds(54),MaxResponseContentBufferSize=2_000_000};
+  http=new HttpClient(handler??new HttpClientHandler{UseCookies=false,AllowAutoRedirect=false,UseProxy=false}){Timeout=TimeSpan.FromSeconds(54),MaxResponseContentBufferSize=2_000_000};
   if(persist&&settings.Session!=""){
    try{token=Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(settings.Session),Encoding.UTF8.GetBytes(Endpoint),DataProtectionScope.CurrentUser));}
    catch{token="";settings.Session="";}
@@ -60,9 +60,24 @@ sealed class Membership:IDisposable {
   if(!Uri.TryCreate(url,UriKind.Absolute,out var u)||u.UserInfo!=""||u.Query!=""||u.Fragment!=""||u.Host==""||url.Contains('\\')||url.StartsWith("https:///",StringComparison.OrdinalIgnoreCase))return false;
   return u.Scheme=="https"||(u.Scheme=="http"&&u.IsLoopback);
  }
+ void ClearProfile(){walletVersion++;Current=null;LastBill=null;}
  public void Forget(){
-  generation++;token="";settings.Session="";Current=null;LastBill=null;
+  generation++;token="";settings.Session="";ClearProfile();
   if(persist)settings.Save();
+ }
+ // A failed session lookup can also yield 401 when the account database is down.
+ // Check the public endpoint without sending credentials or replaying the operation.
+ async Task<bool> AccountOnline(CancellationToken ct){
+  using var probe=CancellationTokenSource.CreateLinkedTokenSource(ct);
+  probe.CancelAfter(TimeSpan.FromSeconds(4));
+  try{
+   using var req=new HttpRequestMessage(HttpMethod.Get,Endpoint+"/health");
+   req.Headers.CacheControl=new(){NoCache=true,NoStore=true};
+   using var res=await http.SendAsync(req,probe.Token);
+   if(!res.IsSuccessStatusCode)return false;
+   var health=await res.Content.ReadFromJsonAsync<JsonElement>(cancellationToken:probe.Token);
+   return health.ValueKind==JsonValueKind.Object&&health.TryGetProperty("ok",out var ok)&&ok.ValueKind==JsonValueKind.True;
+  }catch(Exception e)when(e is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException){return false;}
  }
  async Task<T> Call<T>(string route,object? body=null,CancellationToken ct=default){
   int state=generation;
@@ -76,7 +91,15 @@ sealed class Membership:IDisposable {
    using var resp=await http.SendAsync(req,timeout.Token);
    if(state!=generation)throw new AccountError("账号已切换，请重试。");
    if(!resp.IsSuccessStatusCode){
-    if(resp.StatusCode==HttpStatusCode.Unauthorized&&token!="")Forget();
+    if(resp.StatusCode==HttpStatusCode.Unauthorized&&token!=""&&route!="logout"){
+     ClearProfile();
+     var online=await AccountOnline(timeout.Token);
+     if(state!=generation)throw new AccountError("账号已切换，请重试。");
+     ct.ThrowIfCancellationRequested();
+     if(!online)throw new AccountError("平台暂时无法连接，已保留登录。请稍后在「个人中心」点「重试连接」。");
+     Forget();
+     throw new AccountError("登录已过期或账号已停用，请重新登录。");
+    }
     var problem=await resp.Content.ReadFromJsonAsync<Problem>(cancellationToken:timeout.Token);
     throw new AccountError(problem?.Error??"服务请求失败。",
        resp.StatusCode==HttpStatusCode.TooManyRequests&&problem?.Error=="请等待上一次分析完成");
@@ -91,7 +114,7 @@ sealed class Membership:IDisposable {
  public async Task Login(string name,string password,bool creating,bool remember){
   var result=await Call<LoginResponse>(creating?"register":"login",new{Name=name.Trim(),Password=password});
   if(result.Token==null||result.Token.Length!=64||!result.Token.All(char.IsAsciiHexDigit))throw new AccountError("登录凭证无效。");
-  token=result.Token;generation++;
+  token=result.Token;generation++;ClearProfile();
   if(persist){
    settings.Session=remember?Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(token),Encoding.UTF8.GetBytes(Endpoint),DataProtectionScope.CurrentUser)):"";
    settings.Save();
@@ -105,8 +128,13 @@ sealed class Membership:IDisposable {
  public async Task Refresh(){
   if(!SignedIn)return;
   int n=++walletVersion;
-  var profile=await Call<Profile>("me");
-  if(n==walletVersion)Current=profile;
+  try{
+   var profile=await Call<Profile>("me");
+   if(n==walletVersion)Current=profile;
+  }catch{
+   if(n==walletVersion)ClearProfile();
+   throw;
+  }
  }
  public async Task SelectModel(string choice){
   await Call<JsonElement>("model",new{Choice=choice});

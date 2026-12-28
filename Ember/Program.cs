@@ -121,6 +121,7 @@ public partial class MainWindow
             Page(2);SaveFrame("prices",1160,820);SaveFrame("prices-small",940,620);
             priceScope=1;Page(2);SaveFrame("held",1160,820);
             Page(3);SaveFrame("panel",1160,820);
+            manualPlan=true;
             OpenGrowth(false);SaveFrame("talents",1160,820);OpenGrowth(true);SaveFrame("growth",1160,820);
             Page(6);SaveFrame("hero",1160,820);
             pastStats=true;Draw();SaveFrame("prior",1160,1420);pastStats=false;
@@ -146,6 +147,14 @@ public partial class MainWindow
             SaveFrame("page-"+i,1160,820);
             SaveFrame("small-"+i,940,620);
         }
+        OpenSettings(1);SaveFrame("settings-overlay",1160,820);
+        OpenSettings(2);SaveFrame("settings-build",1160,820);
+        OpenSettings(3);SaveFrame("settings-api",1160,820);
+        OpenEquipment(1);SaveFrame("manual-gear",1160,820);
+        OpenEquipment(2);SaveFrame("craft",1160,820);
+        ShowDay();SaveFrame("daily",1160,820);
+        statsView=1;Page(1);SaveFrame("daily-history",940,620);
+        settingsPanel=equipmentView=statsView=0;
         GoToArticle(4620);SaveFrame("ring",1160,820);
         GoToArticle(10001);SaveFrame("compass",1160,820);
         GoToArticle(7401);SaveFrame("support",940,620);
@@ -157,6 +166,7 @@ public partial class MainWindow
         SaveOverlay();
         Page(10);SaveFrame("roadmap",1160,820);SaveFrame("roadmap-small",940,620);
         ShowDay();SaveFrame("daily",1160,820);SaveFrame("daily-small",940,620);
+        manualPlan=true;
         OpenGrowth(true);SaveFrame("growth",1160,820);SaveFrame("growth-small",940,620);
         var plan=Growth();
         plan.PickTalent(plan.Nodes.First(x=>x.Node.Parent!=0));

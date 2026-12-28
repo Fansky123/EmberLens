@@ -56,12 +56,13 @@ static class OverlayChecks
         var glass=view.OverlayView();
         check(glass.Background is SolidColorBrush {Color.A:0}&&!glass.IsHitTestVisible&&!Elements<Button>(glass).Any(),"passive overlay has clear background and no misleading buttons");
         view.Page(5);
+        Elements<Button>(view).Single(x=>x.Content as string=="悬浮窗与通知").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var slider=Elements<Slider>(view).Single();
         slider.Value=65;
         check(view.OverlayView().Background is SolidColorBrush {Color.A:>=165 and <=167}&&view.OverlayView().Opacity==1,"background control does not dim text");
         var setting=Elements<CheckBox>(view).Single(c=>c.Content?.ToString()?.Contains("鼠标穿透")==true);
         view.SetClickThrough(false);
-        check(setting.IsChecked==false&&Elements<Button>(view.OverlayView()).Any(b=>b.Content?.ToString()=="穿透"),"unlocked overlay has controls and updates settings");
+        check(setting.IsChecked==false&&Elements<Button>(view.OverlayView()).Any(b=>b.Content?.ToString()=="锁定"),"unlocked overlay has controls and updates settings");
         var saved=JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(view.prefs))!;
         check(!saved.OverlayClickThrough&&saved.OverlayBackground==65,"mode and tint survive a restart");
         view.SetClickThrough(true);
@@ -112,7 +113,7 @@ static class OverlayChecks
             else check(Elements<TextBlock>((DependencyObject)actual.Content).Any(t=>t.Text.Contains("设置解锁")),"busy shortcut offers the settings fallback");
             view.SetClickThrough(false);
             check((Style(hwnd,-20)&0x08000020)==0&&await Hit(hwnd),"unlock restores native interaction and dragging surface");
-            var button=Elements<Button>((DependencyObject)actual.Content).Single(b=>Equals(b.Content,"穿透"));
+            var button=Elements<Button>((DependencyObject)actual.Content).Single(b=>Equals(b.Content,"锁定"));
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             check(view.ClickThrough&&await Hit(below),"overlay control immediately restores cross-process pass-through");
             slider.Value=0;view.prefs.Folded=false;view.Page(0);

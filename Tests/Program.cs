@@ -149,6 +149,7 @@ LiveChecks.CheckAll(Check);
 CoachChecks.Check(Check);
 Coverage.CheckAll(Check);
 await UpdateChecks.Run(Check);
+await LoginChecks.Run(Check);
 await Presentation.Check(Check);
 Console.WriteLine($"{total} checks passed");
 class TestProvider:HttpMessageHandler

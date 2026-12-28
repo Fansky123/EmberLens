@@ -3,6 +3,7 @@ using System.Windows.Media;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
 using System.Windows.Input;
+using System.Windows.Automation;
 using System.Windows.Shapes;
 namespace Ember;
 static class UI
@@ -47,15 +48,63 @@ static class UI
         var b=new Button{Content=name,VerticalAlignment=VerticalAlignment.Center};
         if(primary){b.Foreground=ColorOf("#271711");b.Background=ColorOf(Orange);}
         if(clear){b.Background=Brushes.Transparent;b.Foreground=ColorOf(Muted);b.Padding=new(10,6,10,6);b.FontSize=13;}
-        if(icon!="")b.Content=Row(Glyph(icon,15,primary?Dark:Muted).Gap(right:name.Length>0?7:0),T(name,13,primary?Dark:White,true));
+        if(icon!="")
+        {
+            b.Content=Row(Glyph(icon,15,primary?Dark:Muted).Gap(right:name.Length>0?7:0),T(name,13,primary?Dark:White,true));
+            if(name!="")AutomationProperties.SetName(b,name);
+        }
         b.Click+=(_,_)=>click();
         return b;
+    }
+    public static T Describe<T>(this T element,string name,string hint="",string id="") where T:FrameworkElement
+    {
+        AutomationProperties.SetName(element,name);
+        if(id!="")AutomationProperties.SetAutomationId(element,id);
+        if(hint!="")
+        {
+            element.ToolTip=hint;
+            AutomationProperties.SetHelpText(element,hint);
+            ToolTipService.SetShowOnDisabled(element,true);
+        }
+        return element;
+    }
+    public static Button TabButton(string label,bool selected,Action click)
+    {
+        var b=Btn(label,click);
+        b.Padding=new(12,7,12,7);b.FontSize=14;
+        b.Background=ColorOf(selected?"#453229":"#20283B");
+        b.Foreground=ColorOf(selected?Orange:"#CAD3EB");
+        AutomationProperties.SetItemStatus(b,selected?"当前页":"");
+        return b;
+    }
+    public static Grid PromptBox(TextBox field,string label,string example)
+    {
+        field.Describe(label,example);
+        var prompt=T(example,13,"#929CB4");
+        prompt.IsHitTestVisible=false;prompt.Margin=new(13,9,15,0);
+        prompt.VerticalAlignment=VerticalAlignment.Top;
+        var host=new Grid();host.Put(field,prompt);
+        void Refresh()=>prompt.Visibility=field.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+        field.TextChanged+=(_,_)=>Refresh();Refresh();
+        return host;
+    }
+    public static Grid SearchBox(TextBox field,string label,string example)
+    {
+        var box=PromptBox(field,label,example);
+        var clear=Btn("清除",()=>{field.Clear();field.Focus();},false,"",true)
+            .Describe("清除"+label,"清空关键词，恢复完整列表。");
+        field.Padding=new(11,8,62,8);
+        clear.HorizontalAlignment=HorizontalAlignment.Right;
+        clear.Margin=new(0,0,3,0);
+        void Refresh()=>clear.Visibility=field.Text.Length==0?Visibility.Collapsed:Visibility.Visible;
+        field.TextChanged+=(_,_)=>Refresh();Refresh();
+        box.Put(clear);return box;
     }
     public static TextBox Input(string text="",double height=40)=>new(){Text=text,Height=height,AcceptsReturn=height>45,VerticalContentAlignment=height>45?VerticalAlignment.Top:VerticalAlignment.Center};
     public static TextBlock Title(string s)=>T(s,17,White,true);
     public static Border Badge(string s,bool info=false)=>new(){Background=ColorOf(info?"#183836":"#3F2D27"),Child=T(s,12,info?Mint:Orange,true),CornerRadius=new(4),Padding=new(9,4,9,4),VerticalAlignment=VerticalAlignment.Center};
     public static Grid Header(string s,UIElement action)=>Cols([1,0],Title(s),action);
-    public static FrameworkElement WrapText(string s,string color=Muted)
+    public static TextBlock WrapText(string s,string color=Muted)
     {
         var t=T(s,14,color);
         t.LineHeight=24;return t;

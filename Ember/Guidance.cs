@@ -52,7 +52,7 @@ public static class Guidance
         yield return new("投入  ·  "+(budget==null?"未设预算":Report.Num(budget)+" 火"),
             budget is null?"先利用已有掉落和技能连接。设置可用初火预算后再测算打造成本。":
             budget==0?"本轮只考虑已有装备和零购买成本调整，保留制作材料。":
-            $"可用上限 {Report.Num(budget)} 火。预留开图消耗，先在装备鉴定核算材料总价。未知价材料会阻止得出完整成本。");
+            $"可用上限 {Report.Num(budget)} 火。预留开图消耗，先到「装备对比 → 计算打造成本」核算材料总价。未知价材料会阻止得出完整成本。");
     }
     public static string Value(LogReader data,Trial t)
     {

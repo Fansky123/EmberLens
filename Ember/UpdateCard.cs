@@ -46,7 +46,7 @@ public partial class MainWindow
     {
         updateView=V();
         RenderUpdate();
-        return Panel(updateView,17);
+        return Panel(updateView,0,Dark);
     }
     void RenderUpdate()
     {
@@ -57,7 +57,7 @@ public partial class MainWindow
         updateBar=null;
         if(updateView==null)return;
         updateView.Children.Clear();
-        var label=Row(Title("焰镜  v"+DesktopUpdates.Current.ToString(3)),Badge(Installed?"安装版":"免安装版",true).Gap(10));
+        var label=Row(T("设置",21,White,true),T("焰镜  v"+DesktopUpdates.Current.ToString(3),14,Muted,true).Gap(16),Badge(Installed?"安装版":"免安装版",true).Gap(10));
         var detail=V(label);
         if(updateError!="")detail.Put(WrapText(updateError,Orange).Gap(top:5));
         else if(updateStatus!="")
@@ -81,13 +81,13 @@ public partial class MainWindow
                 updateBar=new ProgressBar{Height=5,Minimum=0,Maximum=100,Value=updatePercent,Foreground=ColorOf(Mint),Background=ColorOf(Dark)};
                 detail.Put(updateBar.Gap(top:9));
             }
-            Command("CancelUpdate","取消",()=>updateWork?.Cancel());
+            Command("CancelUpdate",updatePercent>=0?"取消下载":"取消检查",()=>updateWork?.Cancel());
         }
         else if(readyPath!=null)
         {
             detail.Put(WrapText(readyPath).Gap(top:4));
-            Command("RevealUpdate","打开目录",()=>OpenUpdateLocation(Path.GetDirectoryName(readyPath!)!));
-            Command("ApplyUpdate",Installed?"退出并安装":"退出并启动新版",()=>UpdateTask=ApplyUpdate(),true);
+            Command("RevealUpdate","打开下载目录",()=>OpenUpdateLocation(Path.GetDirectoryName(readyPath!)!));
+            Command("ApplyUpdate",Installed?"退出焰镜并安装":"退出焰镜并启动新版",()=>UpdateTask=ApplyUpdate(),true);
         }
         else
         {
